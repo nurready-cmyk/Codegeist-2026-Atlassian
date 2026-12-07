@@ -7,6 +7,40 @@ modules:
       resolver:
         function: fn-api
 
+  # Rovo-агент «Wavefront Analyst»: отвечает на вопросы о ходе внедрения.
+  # Только чтение; права проверяются внутри действий (projectAccess, fail closed).
+  rovo:agent:
+    - key: wavefront-analyst
+      name: Wavefront Analyst
+      description: Reports how a decision rollout is doing across locations — verified execution, systemic HQ failures, fix-first queue, spot re-audit results.
+      actions:
+        - wf-list-campaigns
+        - wf-campaign-detail
+      conversationStarters:
+        - How is the current rollout campaign doing?
+        - Any systemic HQ failures right now?
+        - What should we fix first?
+        - Как идёт внедрение по сети?
+      prompt: resource:agent-prompts;analyst-instructions.md
+
+  action:
+    - key: wf-list-campaigns
+      name: List rollout campaigns with status
+      description: Lists Wavefront campaigns visible to the current user with verified-execution KPIs. Use first to find a campaign id or name.
+      actionVerb: GET
+      function: fn-rovo-campaigns
+    - key: wf-campaign-detail
+      name: Get campaign execution details
+      description: Per-location statuses, systemic HQ failure clusters, fix-first queue by estimated exposure, and spot re-audit results for one Wavefront campaign.
+      actionVerb: GET
+      function: fn-rovo-campaign-detail
+      inputs:
+        campaignId:
+          title: Campaign ID or name
+          description: Wavefront campaign id (e.g. "c1733...") or part of its name. If omitted, the most recent campaign is used.
+          required: false
+          type: string
+
   # Форма доказательства для точек: GET отдаёт HTML-форму, POST принимает результат
   webtrigger:
     - key: proof
@@ -25,10 +59,16 @@ modules:
       handler: src/reaudit.daily
     - key: fn-api
       handler: src/resolver.handler
+    - key: fn-rovo-campaigns
+      handler: src/rovo.listCampaigns
+    - key: fn-rovo-campaign-detail
+      handler: src/rovo.campaignDetail
 
   resource:
     - key: dashboard
       path: static/app
+    - key: agent-prompts
+      path: prompts
 
 permissions:
   content:
