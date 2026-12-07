@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "description": "Wavefront — контроль внедрения решений в распределённых сетях точек (Codegeist 2026)",
+  "scripts": {
+    "test": "node --test tests/core.test.mjs"
+  },
   "dependencies": {
     "@forge/api": "latest",
     "@forge/resolver": "latest"
