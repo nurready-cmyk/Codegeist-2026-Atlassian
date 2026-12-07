@@ -53,3 +53,31 @@ test('importLocationsFlow: коллизии имён и повторный им�
   assert.equal(r3.created, 1);
   assert.notEqual(r3.items[0].id, 'loc_тестовая_точка_а'); // получила уникальный суффикс
 });
+
+test('seedDemoFlow: кампания, статусы, группировка сбоев ЦО, открытый ре-аудит', async () => {
+  const { seedDemoFlow } = await import('../src/demo.js');
+  const { get } = await import('../src/store.js');
+  const r = await seedDemoFlow('WF');
+  assert.ok(r.campaignId);
+  const cid = r.campaignId;
+
+  // группированная задача ЦО — ОДНА на причину, а не три
+  assert.ok(await get(`hqtask:${cid}:pos_not_updated`));
+  assert.ok(await get(`hqtask:${cid}:no_materials`));
+  assert.equal(await get(`hqtask:${cid}:store_overload`), undefined); // причина точки — без HQ-задачи
+
+  // открытый ре-аудит существует
+  const locIds = await get(`assign:byCampaign:${cid}`);
+  let openRa = 0, raFailed = 0, submitted = 0, rejected = 0;
+  for (const locId of locIds) {
+    const a = await get(`assign:${cid}:${locId}`);
+    if (await get(`reauditOpen:assign:${cid}:${locId}`)) openRa++;
+    if (a.status === 'reaudit_failed') raFailed++;
+    if (a.status === 'submitted') submitted++;
+    if (a.status === 'rejected') rejected++;
+  }
+  assert.equal(openRa, 1);
+  assert.equal(raFailed, 1);
+  assert.equal(submitted, 5);
+  assert.equal(rejected, 1);
+});

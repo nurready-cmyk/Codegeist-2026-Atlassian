@@ -3,6 +3,7 @@ import { get, set, pushIndex, logEvent, assignKey, todayKey } from './store.js';
 import { createCampaignFlow, computeExposure, CAUSE_CODES, isHQCause, importLocationsFlow } from './campaign.js';
 import { scheduleReaudit, processDueReaudits, closeReaudit } from './reaudit.js';
 import { addComment } from './jira.js';
+import { seedDemoFlow, resetDemoFlow } from './demo.js';
 
 const resolver = new Resolver();
 
@@ -156,5 +157,10 @@ resolver.define('closeReauditAction', async ({ payload, context }) => {
   const { aKey, outcome, note } = payload;
   return closeReaudit(aKey, outcome, note || '', context?.accountId || 'unknown');
 });
+
+/* ---------- Демо-данные (помечены «ДЕМО:») ---------- */
+
+resolver.define('seedDemo', async ({ payload }) => seedDemoFlow(payload.projectKey));
+resolver.define('resetDemo', async () => resetDemoFlow());
 
 export const handler = resolver.getDefinitions();
