@@ -1,0 +1,62 @@
+# Privacy Policy — Wavefront
+
+Wavefront is a Forge app for Jira that tracks execution of management decisions across
+distributed locations (retail stores, coffee shops, service points). This document
+describes what data the app handles, where it lives, and who can see it.
+
+## Data the app stores
+
+**In Forge hosted storage (KVS), within the Atlassian site where the app is installed:**
+
+- Campaigns: name, deadline, expected effect range (entered by HQ), requirement checklist.
+- Locations: name, region, and a free-text contact field (e.g. a manager's phone number)
+  entered by HQ during CSV import.
+- Assignments: status per location, Jira issue keys, verifier's Atlassian account ID,
+  rejection notes.
+- Proof metadata: submission ID, Jira attachment IDs, checklist results, failure cause
+  code, an optional comment (max 500 characters), timestamps. **Photos are not stored in
+  app storage** — they are uploaded as attachments to Jira issues and live in the
+  customer's Jira site.
+- Random access tokens for proof links, with expiry dates and revocation flags.
+- Re-audit (spot-check) schedules and outcomes.
+- An event journal per assignment (last 50 events: who/when/what).
+- Rate-limit buckets (timestamps per token).
+
+**In Jira (the customer's site):** epics, per-location tasks, comments, issue links,
+and proof photo attachments, created via the Jira REST API with the `wavefront` label.
+
+## What the app does NOT do
+
+- No analytics, tracking, or telemetry. No cookies (the proof page uses a URL token only).
+- No data leaves the Atlassian platform: there are no third-party endpoints in the app.
+- No collection of submitter identity: location staff submit proof via a link, without
+  accounts. The app does not ask for their names, emails, or phone numbers.
+- Location contact details are never sent to the browser — the dashboard API strips them
+  (they exist only for HQ's offline reference, e.g. to paste a link into WhatsApp).
+
+## Who can see what
+
+- Proof links are capability URLs: anyone holding a link can view that location's form
+  and submit proof for it. Links are random (40 characters), expire after 30 days,
+  can be revoked, and are rate-limited (10 requests per 10 minutes per link).
+- Dashboard data is visible only to users with access to the campaign's Jira project.
+  Proof links and management actions additionally require project admin rights.
+  The app checks permissions against Jira itself (`asUser` permission queries) and
+  fails closed on any error.
+- Write operations to Jira are performed by the app (`asApp`) with the minimum scopes:
+  `read:jira-work`, `write:jira-work`, `storage:app`.
+
+## Data lifecycle
+
+- Proof link expiry: 30 days from campaign creation, auto-renewed when a re-audit fails
+  so the location can resubmit.
+- Uninstalling the app removes its Forge hosted storage per Atlassian platform policy.
+  Jira issues, comments, and photo attachments created by the app remain in Jira and can
+  be removed manually (search for the `wavefront` label).
+- Demo data is clearly labeled "ДЕМО:" / "демонстрационные данные" and can be removed
+  from the app's indexes with the "Убрать демо" button (Jira issues are removed manually).
+
+## Contact
+
+For privacy questions or data-removal requests, open an issue in the project repository:
+https://github.com/nurready-cmyk/Codegeist-2026-Atlassian/issues
