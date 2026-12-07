@@ -1,9 +1,11 @@
-import api, { route } from '@forge/api';
+import { route } from '@forge/api';
+import { requestJiraAs } from './platform.js';
 
 /** Все операции с Jira — от имени приложения (asApp). Скоупы: read:jira-work, write:jira-work. */
+const requestJira = requestJiraAs('app');
 
 export async function createEpic(projectKey, name, description) {
-  const res = await api.asApp().requestJira(route`/rest/api/3/issue`, {
+  const res = await requestJira(route`/rest/api/3/issue`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -21,7 +23,7 @@ export async function createEpic(projectKey, name, description) {
 }
 
 export async function createIssue(projectKey, summary, description, labels = []) {
-  const res = await api.asApp().requestJira(route`/rest/api/3/issue`, {
+  const res = await requestJira(route`/rest/api/3/issue`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -40,7 +42,7 @@ export async function createIssue(projectKey, summary, description, labels = [])
 }
 
 export async function linkIssues(inwardKey, outwardKey, linkType = 'Relates') {
-  const res = await api.asApp().requestJira(route`/rest/api/3/issueLink`, {
+  const res = await requestJira(route`/rest/api/3/issueLink`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -53,7 +55,7 @@ export async function linkIssues(inwardKey, outwardKey, linkType = 'Relates') {
 }
 
 export async function addComment(issueKey, text) {
-  const res = await api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}/comment`, {
+  const res = await requestJira(route`/rest/api/3/issue/${issueKey}/comment`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ body: textToAdf(text) }),
@@ -69,7 +71,7 @@ export async function addComment(issueKey, text) {
 export async function attachPhoto(issueKey, bytes, filename) {
   const form = new FormData();
   form.append('file', new Blob([bytes], { type: 'image/jpeg' }), filename);
-  const res = await api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}/attachments`, {
+  const res = await requestJira(route`/rest/api/3/issue/${issueKey}/attachments`, {
     method: 'POST',
     headers: { 'X-Atlassian-Token': 'no-check' },
     body: form,

@@ -1,4 +1,8 @@
-import api, { route } from '@forge/api';
+import { route } from '@forge/api';
+import { requestJiraAs } from './platform.js';
+
+/** Права спрашиваем у Jira от имени самого пользователя (asUser). */
+const requestJiraUser = requestJiraAs('user');
 
 /**
  * Проверки прав. Все изменения в Jira идут asApp, поэтому это единственный барьер.
@@ -7,7 +11,7 @@ import api, { route } from '@forge/api';
  * (NeedsAuthenticationError) не перехватываем: Forge по ней показывает запрос доступа.
  */
 async function myPermissions(path) {
-  const res = await api.asUser().requestJira(path);
+  const res = await requestJiraUser(path);
   if (!res.ok) return {};
   const { permissions = {} } = await res.json();
   return permissions;
