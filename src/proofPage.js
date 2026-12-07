@@ -1,4 +1,4 @@
-import { CAUSE_CODES } from './campaign';
+import { CAUSE_CODES } from './campaign.js';
 
 /**
  * HTML-форма доказательства для точки. Отдаётся webtrigger'ом.

@@ -1,5 +1,5 @@
-import { get, set, pushIndex, logEvent, assignKey, daysBetween } from './store';
-import { createEpic, createIssue, linkIssues, addComment } from './jira';
+import { get, set, pushIndex, logEvent, assignKey, daysBetween } from './store.js';
+import { createEpic, createIssue, linkIssues, addComment } from './jira.js';
 
 /**
  * Коды причин срыва. Источник — реальная практика сети (POS, материалы, обучение).

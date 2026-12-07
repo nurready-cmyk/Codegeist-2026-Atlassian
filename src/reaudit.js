@@ -1,5 +1,5 @@
-import { get, set, logEvent, todayKey } from './store';
-import { createIssue, linkIssues, addComment } from './jira';
+import { get, set, logEvent, todayKey } from './store.js';
+import { createIssue, linkIssues, addComment } from './jira.js';
 
 /**
  * Выборочный повторный аудит («цифровой тайный покупатель»).

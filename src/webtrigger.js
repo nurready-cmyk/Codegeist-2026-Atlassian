@@ -1,7 +1,7 @@
-import { get, set, logEvent } from './store';
-import { attachPhoto } from './jira';
-import { routeCause, CAUSE_CODES } from './campaign';
-import { renderProofPage } from './proofPage';
+import { get, set, logEvent } from './store.js';
+import { attachPhoto } from './jira.js';
+import { routeCause, CAUSE_CODES } from './campaign.js';
+import { renderProofPage } from './proofPage.js';
 
 /**
  * Единственный webtrigger: GET → HTML-форма точки; POST → приём доказательства.

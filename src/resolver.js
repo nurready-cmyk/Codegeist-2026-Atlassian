@@ -1,8 +1,8 @@
 import Resolver from '@forge/resolver';
-import { get, set, pushIndex, logEvent, assignKey, todayKey } from './store';
-import { createCampaignFlow, computeExposure, CAUSE_CODES, isHQCause } from './campaign';
-import { scheduleReaudit, processDueReaudits, closeReaudit } from './reaudit';
-import { addComment } from './jira';
+import { get, set, pushIndex, logEvent, assignKey, todayKey } from './store.js';
+import { createCampaignFlow, computeExposure, CAUSE_CODES, isHQCause } from './campaign.js';
+import { scheduleReaudit, processDueReaudits, closeReaudit } from './reaudit.js';
+import { addComment } from './jira.js';
 
 const resolver = new Resolver();
 
