@@ -1,4 +1,5 @@
 import ResolverModule from '@forge/resolver';
+import { webTrigger } from '@forge/api';
 import { get, set, pushIndex, logEvent, assignKey, todayKey } from './store.js';
 import { createCampaignFlow, computeExposure, CAUSE_CODES, isHQCause, importLocationsFlow } from './campaign.js';
 import { scheduleReaudit, processDueReaudits, closeReaudit } from './reaudit.js';
@@ -40,21 +41,13 @@ resolver.define('getBootstrap', async () => {
     if (loc) locations.push({ id: loc.id, name: loc.name, region: loc.region }); // контакты в браузер не отдаём
   }
   const isAdmin = await isJiraAdmin();
-  const wtBase = isAdmin ? await get('settings:webtriggerBase', '') : '';
-  return { campaigns, locations, wtBase, isAdmin, causeCodes: CAUSE_CODES };
+  return { campaigns, locations, isAdmin, causeCodes: CAUSE_CODES };
 });
 
 /** Импорт точек из CSV: name;region;contact (по строке на точку). Коллизии обрабатываются в importLocationsFlow. */
 resolver.define('importLocations', async ({ payload }) => {
   await requireJiraAdmin();
   return importLocationsFlow(payload.csv);
-});
-
-/** URL webtrigger'а (из `forge webtrigger`) — сохраняем, чтобы строить ссылки для WhatsApp. */
-resolver.define('setWebtriggerUrl', async ({ payload }) => {
-  await requireJiraAdmin();
-  await set('settings:webtriggerBase', String(payload.url || '').split('?')[0]);
-  return { ok: true };
 });
 
 /* ---------- Кампания ---------- */
@@ -86,7 +79,17 @@ resolver.define('getDashboard', async ({ payload }) => {
   const { canView, canManage } = await projectAccess(campaign.projectKey);
   if (!canView) throw new Error('Недостаточно прав: нет доступа к проекту кампании.');
   const locIds = await get(`assign:byCampaign:${campaignId}`, []);
-  const wtBase = await get('settings:webtriggerBase', '');
+  // Адрес proof-формы приложение узнаёт у Forge само: на чужом сайте (у судьи) CLI недоступен.
+  let wtBase = '';
+  let linkError = '';
+  if (canManage) {
+    try {
+      wtBase = await webTrigger.getUrl('proof');
+    } catch (e) {
+      console.error('web trigger url failed', e);
+      linkError = 'Не удалось получить адрес формы точек. Обновите страницу.';
+    }
+  }
 
   const points = [];
   let verified = 0, submitted = 0, rejected = 0, failed = 0;
@@ -134,6 +137,7 @@ resolver.define('getDashboard', async ({ payload }) => {
 
   return {
     canManage,
+    linkError,
     campaign: { id: campaign.id, name: campaign.name, deadline: campaign.deadline, epicKey: campaign.epicKey, upliftLow: campaign.upliftLow, upliftHigh: campaign.upliftHigh },
     kpi: {
       total: points.length, verified, submitted, rejected, reauditFailed: failed,

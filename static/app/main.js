@@ -12,8 +12,7 @@ async function init() {
   boot = await bridge.invoke('getBootstrap');
   const sel = $('campaignSelect');
   sel.innerHTML = boot.campaigns.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
-  if (boot.wtBase) $('wtUrl').value = boot.wtBase;
-  for (const id of ['btnReaudit', 'saveWt', 'importBtn', 'demoBtn', 'resetDemoBtn']) $(id).disabled = !boot.isAdmin;
+  for (const id of ['btnReaudit', 'importBtn', 'demoBtn', 'resetDemoBtn']) $(id).disabled = !boot.isAdmin;
   renderLocPick();
   if (boot.campaigns.length) {
     $('dash').style.display = 'block'; $('empty').style.display = 'none';
@@ -91,7 +90,7 @@ async function loadDash(campaignId) {
       </span>
     </div>`).join('') || '<span class="disc">Нет открытых ре-аудитов.</span>';
 
-  $('links').innerHTML = d.points.filter((p) => p.proofUrl).map((p) => `<div>${esc(p.location)}: <a href="${esc(p.proofUrl)}" target="_blank">ссылка</a></div>`).join('') || (d.canManage ? 'Укажите URL webtrigger в «Настройке».' : 'Ссылки доступны администратору проекта.');
+  $('links').innerHTML = d.points.filter((p) => p.proofUrl).map((p) => `<div>${esc(p.location)}: <a href="${esc(p.proofUrl)}" target="_blank">ссылка</a></div>`).join('') || esc(d.canManage ? d.linkError || 'Ссылок пока нет.' : 'Ссылки доступны администратору проекта.');
 }
 
 const verify = (aKey, decision) => act(async () => {
@@ -119,7 +118,6 @@ $('btnReaudit').onclick = () => act(async () => {
   say(`Создано задач ре-аудита: ${r.processed}`);
 });
 $('btnSetup').onclick = () => { $('setup').style.display = $('setup').style.display === 'none' ? 'block' : 'none'; };
-$('saveWt').onclick = () => act(async () => { await bridge.invoke('setWebtriggerUrl', { url: $('wtUrl').value }); $('setupMsg').textContent = 'URL сохранён.'; });
 $('importBtn').onclick = () => act(async () => {
   const r = await bridge.invoke('importLocations', { csv: $('csv').value });
   $('setupMsg').textContent = `Импортировано: ${r.created}, пропущено дублей: ${r.skipped}`;

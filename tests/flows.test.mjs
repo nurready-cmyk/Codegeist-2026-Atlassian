@@ -91,7 +91,6 @@ test('без прав: каждое изменяющее действие отк
   jira.calls.length = 0;
   const actions = {
     importLocations: { csv: 'X' },
-    setWebtriggerUrl: { url: 'https://evil.example' },
     createCampaign: { name: 'x', deadline: '2026-12-01', projectKey: 'WF', locationIds: [] },
     verifyProof: { aKey, decision: 'accept' },
     runReauditNow: {},
@@ -114,21 +113,22 @@ test('администратор проекта: проверяет свою к�
   jira.granted = PROJECT_ADMIN;
   await invoke('verifyProof', { aKey, decision: 'accept' });
   assert.equal((await get(aKey)).status, 'verified');
-  await assert.rejects(invoke('setWebtriggerUrl', { url: 'https://x' }), /администратор Jira/);
+  await assert.rejects(invoke('resetDemo', {}), /администратор Jira/);
 });
 
 test('чтение: ссылки точек только администратору, без доступа к проекту — ничего', async () => {
   const { campaign } = await campaignWithPoint();
-  await set('settings:webtriggerBase', 'https://wt.example');
-  const admin = await invoke('getDashboard', { campaignId: campaign.id });
-  assert.ok(admin.canManage && admin.points[0].proofUrl);
+  const admin = await invoke('getDashboard', { campaignId: campaign.id }); // без какой-либо настройки URL
+  assert.ok(admin.canManage);
+  assert.match(admin.points[0].proofUrl, /^https:\/\/wt\.example\/proof\?token=[0-9a-f]{40}$/);
 
   jira.granted = VIEWER;
+  jira.calls.length = 0;
   const viewer = await invoke('getDashboard', { campaignId: campaign.id });
+  assert.ok(!jira.calls.some((c) => c.path === '/graphql'));
   assert.equal(viewer.canManage, false);
   assert.equal(viewer.points[0].proofUrl, '');
   const boot = await invoke('getBootstrap', {});
-  assert.equal(boot.wtBase, '');
   assert.ok(boot.locations.every((l) => !('contact' in l)));
 
   jira.granted = [];
@@ -142,4 +142,16 @@ test('чужой ключ или неизвестное решение не пр
   await assert.rejects(invoke('verifyProof', { aKey: `campaign:${campaign.id}`, decision: 'accept' }), /не найдено/);
   await assert.rejects(invoke('verifyProof', { aKey, decision: 'whatever' }), /unknown decision/);
   assert.equal((await get(aKey)).status, 'submitted');
+});
+
+test('адрес формы недоступен: дашборд открывается и объясняет, почему нет ссылок', async () => {
+  const { campaign } = await campaignWithPoint();
+  jira.webTriggerDown = true;
+  try {
+    const d = await invoke('getDashboard', { campaignId: campaign.id });
+    assert.equal(d.points[0].proofUrl, '');
+    assert.match(d.linkError, /Не удалось получить адрес/);
+  } finally {
+    jira.webTriggerDown = false;
+  }
 });

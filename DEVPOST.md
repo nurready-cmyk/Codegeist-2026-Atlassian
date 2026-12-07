@@ -5,7 +5,7 @@
 > - [ ] Demo video URL (English voiceover or subtitles; length limit per the current
 >   rules — verify on the rules page) — not yet recorded
 > - [ ] Screenshots: dashboard VER ring, systemic HQ failure card, phone proof form, re-audit queue
-> - [ ] Live-verified on a clean test site (photo upload, consent prompt, web trigger URL step)
+> - [ ] Live-verified on a clean test site (photo upload, consent prompt, proof links appear without setup)
 > - [ ] Confirm rules' language requirement; if English UI is mandatory, note the bilingual plan below
 
 **Category:** Specialized Industries (distributed retail / hospitality networks)
@@ -113,8 +113,7 @@ Forge app (Node.js runtime) for Jira:
 
 1. Install via the installation link on a Jira Cloud site with a test project (e.g. key `WF`).
 2. Open **Apps → Wavefront** → "Настройка" (Settings).
-3. Paste the web trigger URL into Settings (obtained via `forge webtrigger create` after
-   deploy — see README; without it the dashboard cannot build proof links).
+3. No URL setup is needed: the app obtains the address of the proof form itself.
 4. Press **"Загрузить демо-данные"** — 12 demo locations with mixed states appear.
 5. Judge Path (5 minutes): see README → "Judge Path — сценарий проверки для судьи".
 
