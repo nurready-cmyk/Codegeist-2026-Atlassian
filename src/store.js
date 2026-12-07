@@ -1,4 +1,7 @@
-import { storage } from '@forge/api';
+import { kvs as forgeKvs } from '@forge/kvs';
+
+// Тестовый бэкенд: в тестах подменяется in-memory Map (в Forge используется реальный KVS).
+const backend = () => globalThis.__WF_TEST_KVS__ ?? forgeKvs;
 
 /**
  * Модель данных в Forge KVS (метаданные только; фото — вложения Jira-задач).
@@ -23,16 +26,16 @@ import { storage } from '@forge/api';
 export const assignKey = (campaignId, locationId) => `assign:${campaignId}:${locationId}`;
 
 export async function get(key, fallback = null) {
-  const v = await storage.get(key);
+  const v = await backend().get(key);
   return v === undefined ? fallback : v;
 }
 
 export async function set(key, value) {
-  return storage.set(key, value);
+  return backend().set(key, value);
 }
 
 export async function del(key) {
-  return storage.delete(key);
+  return backend().delete(key);
 }
 
 export async function pushIndex(indexKey, id) {

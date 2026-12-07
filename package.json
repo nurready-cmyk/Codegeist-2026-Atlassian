@@ -7,7 +7,10 @@
     "test": "node --test tests/core.test.mjs"
   },
   "dependencies": {
-    "@forge/api": "latest",
-    "@forge/resolver": "latest"
-  }
+    "@forge/api": "8.6.0",
+    "@forge/resolver": "2.0.2",
+    "@forge/kvs": "2.1.4",
+    "@forge/bridge": "7.4.0"
+  },
+  "type": "module"
 }

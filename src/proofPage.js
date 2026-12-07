@@ -1,5 +1,10 @@
 import { CAUSE_CODES } from './campaign.js';
 
+/** Экранирование HTML: названия и требования вводятся офисом — выводим как текст, не как разметку. */
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** JSON для вставки внутрь <script>: без '<' строка не может закрыть тег. */
+const jsonInScript = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
+
 /**
  * HTML-форма доказательства для точки. Отдаётся webtrigger'ом.
  * Мобильная, без логина. Фото сжимается на клиенте (canvas → JPEG, max 1200px, q0.7 ≈ 150–200 КБ).
@@ -13,7 +18,7 @@ export function renderProofPage({ token = '', campaign, location, already = fals
     .map((r, i) => `
       <label class="req">
         <input type="checkbox" name="req_${i}" value="done" />
-        <span>${r.label}</span>
+        <span>${esc(r.label)}</span>
       </label>`)
     .join('');
 
@@ -44,11 +49,11 @@ export function renderProofPage({ token = '', campaign, location, already = fals
 </style>
 </head>
 <body><main id="app">
-${error ? `<div class="err">${error}</div>` : already ? `
+${error ? `<div class="err">${esc(error)}</div>` : already ? `
   <div class="ok">Подтверждение уже отправлено и находится на проверке у офиса.<br/>Если это ошибка — свяжитесь с офисом.</div>
 ` : `
-  <h1>${campaign.name}</h1>
-  <div class="sub">Точка: <b>${location?.name || ''}</b> · Внедрить до: ${campaign.deadline}</div>
+  <h1>${esc(campaign.name)}</h1>
+  <div class="sub">Точка: <b>${esc(location?.name || '')}</b> · Внедрить до: ${esc(campaign.deadline)}</div>
   <form id="f">
     <div class="card"><b>Что внедрено на вашей точке:</b>${reqs || '<div class="hint">Требования не заданы</div>'}</div>
     <div class="card">
@@ -69,7 +74,7 @@ ${error ? `<div class="err">${error}</div>` : already ? `
 `}
 </main>
 <script>
-const TOKEN = ${JSON.stringify(token)};
+const TOKEN = ${jsonInScript(token)};
 const f = document.getElementById('f');
 if (f) {
   const preview = document.getElementById('preview');
@@ -106,7 +111,7 @@ if (f) {
     const btn = document.getElementById('send');
     btn.disabled = true; btn.textContent = 'Отправка…';
     const fd = new FormData(f);
-    const results = ${JSON.stringify((campaign?.requirements || []).map((r) => r.label))}.map((label, i) => ({
+    const results = ${jsonInScript((campaign?.requirements || []).map((r) => r.label))}.map((label, i) => ({
       label, done: fd.get('req_' + i) === 'done'
     }));
     try {
