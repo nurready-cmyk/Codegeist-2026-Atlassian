@@ -4,6 +4,8 @@ modules:
     - key: wavefront-dashboard
       resource: dashboard
       title: Wavefront
+      resolver:
+        function: fn-api
 
   # Форма доказательства для точек: GET отдаёт HTML-форму, POST принимает результат
   webtrigger:
@@ -29,10 +31,16 @@ modules:
       path: static/app
 
 permissions:
+  content:
+    styles:
+      - 'unsafe-inline' # стили дашборда лежат в index.html
   scopes:
+    - storage:app     # Forge KVS
     - read:jira-work   # чтение задач кампании
     - write:jira-work  # создание задач на точки, вложения с фото, связанные задачи ЦО, комментарии
 
 app:
   # Заменяется автоматически после команды: forge register
   id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs24.x

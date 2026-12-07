@@ -1,30 +1,58 @@
-import Resolver from '@forge/resolver';
+import ResolverModule from '@forge/resolver';
 import { get, set, pushIndex, logEvent, assignKey, todayKey } from './store.js';
 import { createCampaignFlow, computeExposure, CAUSE_CODES, isHQCause, importLocationsFlow } from './campaign.js';
 import { scheduleReaudit, processDueReaudits, closeReaudit } from './reaudit.js';
 import { addComment } from './jira.js';
 import { seedDemoFlow, resetDemoFlow } from './demo.js';
+import { isJiraAdmin, projectAccess, requireJiraAdmin, requireProjectAdmin } from './authz.js';
 
+// CJS-пакет: в строгом ESM ("type": "module") default — это module.exports, класс лежит в .default.
+const Resolver = ResolverModule.default ?? ResolverModule;
 const resolver = new Resolver();
+
+/** aKey приходит из браузера: принимаем только настоящий ключ назначения и проверяем права на его проект. */
+async function requireAssignmentAdmin(aKey) {
+  const assignment = await get(String(aKey));
+  if (!assignment?.campaignId || assignKey(assignment.campaignId, assignment.locationId) !== aKey) {
+    throw new Error('Назначение не найдено');
+  }
+  const campaign = await get(`campaign:${assignment.campaignId}`);
+  await requireProjectAdmin(campaign?.projectKey);
+  return assignment;
+}
 
 /* ---------- Справочники ---------- */
 
 resolver.define('getBootstrap', async () => {
   const campaignIds = await get('campaigns:index', []);
   const campaigns = [];
-  for (const id of campaignIds) campaigns.push(await get(`campaign:${id}`));
+  const access = new Map(); // projectKey -> права, чтобы не спрашивать Jira повторно
+  for (const id of campaignIds) {
+    const c = await get(`campaign:${id}`);
+    if (!c) continue;
+    if (!access.has(c.projectKey)) access.set(c.projectKey, await projectAccess(c.projectKey));
+    if (access.get(c.projectKey).canView) campaigns.push(c);
+  }
   const locationIds = await get('locations:index', []);
   const locations = [];
-  for (const id of locationIds) locations.push(await get(`location:${id}`));
-  const wtBase = await get('settings:webtriggerBase', '');
-  return { campaigns: campaigns.filter(Boolean), locations: locations.filter(Boolean), wtBase, causeCodes: CAUSE_CODES };
+  for (const id of locationIds) {
+    const loc = await get(`location:${id}`);
+    if (loc) locations.push({ id: loc.id, name: loc.name, region: loc.region }); // контакты в браузер не отдаём
+  }
+  const isAdmin = await isJiraAdmin();
+  const wtBase = isAdmin ? await get('settings:webtriggerBase', '') : '';
+  return { campaigns, locations, wtBase, isAdmin, causeCodes: CAUSE_CODES };
 });
 
 /** Импорт точек из CSV: name;region;contact (по строке на точку). Коллизии обрабатываются в importLocationsFlow. */
-resolver.define('importLocations', async ({ payload }) => importLocationsFlow(payload.csv));
+resolver.define('importLocations', async ({ payload }) => {
+  await requireJiraAdmin();
+  return importLocationsFlow(payload.csv);
+});
 
 /** URL webtrigger'а (из `forge webtrigger`) — сохраняем, чтобы строить ссылки для WhatsApp. */
 resolver.define('setWebtriggerUrl', async ({ payload }) => {
+  await requireJiraAdmin();
   await set('settings:webtriggerBase', String(payload.url || '').split('?')[0]);
   return { ok: true };
 });
@@ -33,6 +61,7 @@ resolver.define('setWebtriggerUrl', async ({ payload }) => {
 
 resolver.define('createCampaign', async ({ payload }) => {
   const { name, deadline, upliftLow, upliftHigh, requirementsText, projectKey, locationIds } = payload;
+  await requireProjectAdmin(projectKey);
   const requirements = String(requirementsText || '')
     .split('\n').map((l) => l.trim()).filter(Boolean)
     .map((label) => ({ label }));
@@ -54,6 +83,8 @@ resolver.define('getDashboard', async ({ payload }) => {
   const { campaignId } = payload;
   const campaign = await get(`campaign:${campaignId}`);
   if (!campaign) throw new Error('campaign not found');
+  const { canView, canManage } = await projectAccess(campaign.projectKey);
+  if (!canView) throw new Error('Недостаточно прав: нет доступа к проекту кампании.');
   const locIds = await get(`assign:byCampaign:${campaignId}`, []);
   const wtBase = await get('settings:webtriggerBase', '');
 
@@ -75,7 +106,7 @@ resolver.define('getDashboard', async ({ payload }) => {
     }
     let proofUrl = '';
     const tok = await get(`tokenByAssign:${aKey}`);
-    if (tok && wtBase) proofUrl = `${wtBase}?token=${tok}`;
+    if (canManage && tok && wtBase) proofUrl = `${wtBase}?token=${tok}`;
     const reauditOpenDay = await get(`reauditOpen:${aKey}`);
     points.push({
       aKey, location: loc.name, region: loc.region, status: a.status,
@@ -102,6 +133,7 @@ resolver.define('getDashboard', async ({ payload }) => {
   }
 
   return {
+    canManage,
     campaign: { id: campaign.id, name: campaign.name, deadline: campaign.deadline, epicKey: campaign.epicKey, upliftLow: campaign.upliftLow, upliftHigh: campaign.upliftHigh },
     kpi: {
       total: points.length, verified, submitted, rejected, reauditFailed: failed,
@@ -123,8 +155,9 @@ resolver.define('getDashboard', async ({ payload }) => {
 
 resolver.define('verifyProof', async ({ payload, context }) => {
   const { aKey, decision, note = '' } = payload; // decision: 'accept' | 'reject'
-  const assignment = await get(aKey);
-  if (!assignment || assignment.status !== 'submitted') throw new Error('Нет подтверждения на проверке');
+  if (decision !== 'accept' && decision !== 'reject') throw new Error('unknown decision');
+  const assignment = await requireAssignmentAdmin(aKey);
+  if (assignment.status !== 'submitted') throw new Error('Нет подтверждения на проверке');
   const accountId = context?.accountId || 'unknown';
 
   if (decision === 'accept') {
@@ -149,18 +182,26 @@ resolver.define('verifyProof', async ({ payload, context }) => {
 
 // Ручной запуск ТОГО ЖЕ обработчика, что работает по расписанию (честное демо).
 resolver.define('runReauditNow', async () => {
+  await requireJiraAdmin(); // обрабатывает все кампании сразу
   const processed = await processDueReaudits();
   return { processed: processed.length, items: processed };
 });
 
 resolver.define('closeReauditAction', async ({ payload, context }) => {
   const { aKey, outcome, note } = payload;
+  await requireAssignmentAdmin(aKey);
   return closeReaudit(aKey, outcome, note || '', context?.accountId || 'unknown');
 });
 
 /* ---------- Демо-данные (помечены «ДЕМО:») ---------- */
 
-resolver.define('seedDemo', async ({ payload }) => seedDemoFlow(payload.projectKey));
-resolver.define('resetDemo', async () => resetDemoFlow());
+resolver.define('seedDemo', async ({ payload }) => {
+  await requireJiraAdmin();
+  return seedDemoFlow(payload.projectKey);
+});
+resolver.define('resetDemo', async () => {
+  await requireJiraAdmin();
+  return resetDemoFlow();
+});
 
 export const handler = resolver.getDefinitions();

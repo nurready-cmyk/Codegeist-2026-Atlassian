@@ -1,6 +1,6 @@
 import { get, set, logEvent } from './store.js';
 import { attachPhoto } from './jira.js';
-import { routeCause, CAUSE_CODES } from './campaign.js';
+import { routeCause, canSubmitProof, CAUSE_CODES } from './campaign.js';
 import { renderProofPage } from './proofPage.js';
 import { isValidImage, rateLimit } from './validate.js';
 
@@ -15,12 +15,12 @@ import { isValidImage, rateLimit } from './validate.js';
 
 const json = (statusCode, obj) => ({
   statusCode,
-  headers: { 'Content-Type': 'application/json; charset=utf-8' },
+  headers: { 'Content-Type': ['application/json; charset=utf-8'] },
   body: JSON.stringify(obj),
 });
 const html = (statusCode, body) => ({
   statusCode,
-  headers: { 'Content-Type': 'text/html; charset=utf-8' },
+  headers: { 'Content-Type': ['text/html; charset=utf-8'] },
   body,
 });
 
@@ -39,7 +39,7 @@ async function loadContext(token) {
 
 export async function handler(event) {
   try {
-    const token = event.queryParameters?.token || event.queryStringParameters?.token || '';
+    const token = event.queryParameters?.token?.[0] || ''; // Forge: значения параметров — массивы
     if (!token) return json(400, { error: 'token required' });
 
     // Rate-limit: 10 запросов за 10 минут на токен (защита от перебора и флуда).
@@ -47,14 +47,14 @@ export async function handler(event) {
       return json(429, { error: 'Слишком много запросов. Подождите несколько минут.' });
     }
 
-    if ((event.httpMethod || 'GET').toUpperCase() === 'POST') {
+    if ((event.method || 'GET').toUpperCase() === 'POST') {
       return await submitProof(token, event);
     }
 
     const ctx = await loadContext(token);
     if (ctx.error) return html(403, renderProofPage({ error: ctx.error }));
     const { assignment, campaign, location } = ctx;
-    return html(200, renderProofPage({ token, campaign, location, already: assignment.status !== 'assigned' && assignment.status !== 'rejected' }));
+    return html(200, renderProofPage({ token, campaign, location, already: !canSubmitProof(assignment.status) }));
   } catch (e) {
     console.error(e);
     return json(500, { error: 'internal error' });
@@ -68,7 +68,7 @@ async function submitProof(token, event) {
   } catch {
     return json(400, { error: 'invalid json' });
   }
-  const { submissionId, results = [], causeCode = 'other', comment = '', photoBase64 = '' } = payload;
+  const { submissionId, results = [], causeCode = '', comment = '', photoBase64 = '' } = payload;
   if (!submissionId || typeof submissionId !== 'string' || submissionId.length > 64) {
     return json(400, { error: 'submissionId required' });
   }
@@ -82,10 +82,10 @@ async function submitProof(token, event) {
   if (ctx.error) return json(403, { error: ctx.error });
   const { tok, assignment, campaign } = ctx;
 
-  if (assignment.status !== 'assigned' && assignment.status !== 'rejected') {
+  if (!canSubmitProof(assignment.status)) {
     return json(409, { error: 'Подтверждение уже отправлено и находится на проверке.' });
   }
-  if (!CAUSE_CODES[causeCode]) return json(400, { error: 'unknown causeCode' });
+  if (causeCode && !CAUSE_CODES[causeCode]) return json(400, { error: 'unknown causeCode' });
   if (!photoBase64 || photoBase64.length > 300_000) {
     return json(400, { error: 'photo required, ~200KB max after compression' });
   }
@@ -120,7 +120,7 @@ async function submitProof(token, event) {
   await set(`proof:${tok.assignmentKey}`, proof);
 
   assignment.status = 'submitted';
-  assignment.causeCode = causeCode;
+  assignment.causeCode = causeCode || null;
   assignment.submittedAt = proof.submittedAt;
   await set(tok.assignmentKey, assignment);
   await logEvent(tok.assignmentKey, 'proof_submitted', { causeCode, submissionId });
@@ -128,7 +128,7 @@ async function submitProof(token, event) {
   // Маршрутизация: причина ЦО → группированная задача команде; причина точки → напоминание.
   let routed = null;
   try {
-    routed = await routeCause(campaign, assignment, proof);
+    if (causeCode) routed = await routeCause(campaign, assignment, proof);
   } catch (e) {
     console.error('routing failed', e); // не ломаем приём доказательства из-за маршрутизации
   }

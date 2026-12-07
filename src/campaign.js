@@ -18,6 +18,9 @@ export const CAUSE_CODES = {
 
 export const isHQCause = (code) => Boolean(CAUSE_CODES[code]?.hq);
 
+/** Из каких статусов точка может (повторно) отправить доказательство. */
+export const canSubmitProof = (status) => ['assigned', 'rejected', 'reaudit_failed'].includes(status);
+
 /**
  * Расчётная маржинальная экспозиция = дни просрочки × ожидаемый эффект/день (вводит пользователь).
  * Всегда диапазон от–до. Это НЕ подтверждённый убыток — в UI обязателен дисклеймер

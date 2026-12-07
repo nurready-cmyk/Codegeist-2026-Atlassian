@@ -4,11 +4,16 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const money = (n) => '₸' + Math.round(n).toLocaleString('ru-KZ');
 let boot = null;
 
+// alert() в песочнице Forge может не показываться — сообщения выводим на странице.
+const say = (text) => { $('msg').textContent = text; $('msg').style.display = text ? 'block' : 'none'; };
+const act = async (fn) => { say(''); try { await fn(); } catch (e) { say('Ошибка: ' + e.message); } };
+
 async function init() {
   boot = await bridge.invoke('getBootstrap');
   const sel = $('campaignSelect');
   sel.innerHTML = boot.campaigns.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   if (boot.wtBase) $('wtUrl').value = boot.wtBase;
+  for (const id of ['btnReaudit', 'saveWt', 'importBtn', 'demoBtn', 'resetDemoBtn']) $(id).disabled = !boot.isAdmin;
   renderLocPick();
   if (boot.campaigns.length) {
     $('dash').style.display = 'block'; $('empty').style.display = 'none';
@@ -25,6 +30,7 @@ function renderLocPick() {
 
 async function loadDash(campaignId) {
   const d = await bridge.invoke('getDashboard', { campaignId });
+  const buttons = (html) => (d.canManage ? html : '<span class="disc">только администратор проекта</span>');
   const k = d.kpi;
 
   // VER-кольцо
@@ -71,47 +77,54 @@ async function loadDash(campaignId) {
 
   $('verify').innerHTML = d.points.filter((p) => p.status === 'submitted').map((p) => `
     <div class="qitem"><span>${esc(p.location)}<br/><span class="disc">${esc(p.causeLabel || '')}</span></span>
-      <span>
-        <button class="ghost" onclick="verify('${esc(p.aKey)}','accept')">Принять</button>
-        <button class="ghost" onclick="verify('${esc(p.aKey)}','reject')">Отклонить</button>
+      <span>${buttons(`
+        <button class="ghost" data-verify="accept" data-akey="${esc(p.aKey)}">Принять</button>
+        <button class="ghost" data-verify="reject" data-akey="${esc(p.aKey)}">Отклонить</button>`)}
       </span>
     </div>`).join('') || '<span class="disc">Нет доказательств на проверке.</span>';
 
   $('reaudit').innerHTML = d.points.filter((p) => p.status === 'reaudit_pending').map((p) => `
     <div class="qitem"><span>${esc(p.location)}</span>
-      <span>
-        <button class="ghost" onclick="closeRa('${esc(p.aKey)}','passed')">Выдержал</button>
-        <button class="ghost" onclick="closeRa('${esc(p.aKey)}','failed')">Не выдержал</button>
+      <span>${buttons(`
+        <button class="ghost" data-close="passed" data-akey="${esc(p.aKey)}">Выдержал</button>
+        <button class="ghost" data-close="failed" data-akey="${esc(p.aKey)}">Не выдержал</button>`)}
       </span>
     </div>`).join('') || '<span class="disc">Нет открытых ре-аудитов.</span>';
 
-  $('links').innerHTML = d.points.filter((p) => p.proofUrl).map((p) => `<div>${esc(p.location)}: <a href="${esc(p.proofUrl)}" target="_blank">ссылка</a></div>`).join('') || 'Укажите URL webtrigger в «Настройке».';
+  $('links').innerHTML = d.points.filter((p) => p.proofUrl).map((p) => `<div>${esc(p.location)}: <a href="${esc(p.proofUrl)}" target="_blank">ссылка</a></div>`).join('') || (d.canManage ? 'Укажите URL webtrigger в «Настройке».' : 'Ссылки доступны администратору проекта.');
 }
 
-window.verify = async (aKey, decision) => {
+const verify = (aKey, decision) => act(async () => {
   const note = decision === 'reject' ? prompt('Причина отклонения:') || '' : '';
   await bridge.invoke('verifyProof', { aKey, decision, note });
-  loadDash($('campaignSelect').value);
-};
+  await loadDash($('campaignSelect').value);
+});
 
-window.closeRa = async (aKey, outcome) => {
+const closeRa = (aKey, outcome) => act(async () => {
   const note = outcome === 'failed' ? prompt('Что не сошлось при повторной проверке:') || '' : '';
   await bridge.invoke('closeReauditAction', { aKey, outcome, note });
-  loadDash($('campaignSelect').value);
-};
+  await loadDash($('campaignSelect').value);
+});
 
-$('btnReaudit').onclick = async () => {
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-akey]');
+  if (!b) return;
+  if (b.dataset.verify) verify(b.dataset.akey, b.dataset.verify);
+  else closeRa(b.dataset.akey, b.dataset.close);
+});
+
+$('btnReaudit').onclick = () => act(async () => {
   const r = await bridge.invoke('runReauditNow');
-  alert(`Создано задач ре-аудита: ${r.processed}`);
-  if ($('campaignSelect').value) loadDash($('campaignSelect').value);
-};
+  if ($('campaignSelect').value) await loadDash($('campaignSelect').value);
+  say(`Создано задач ре-аудита: ${r.processed}`);
+});
 $('btnSetup').onclick = () => { $('setup').style.display = $('setup').style.display === 'none' ? 'block' : 'none'; };
-$('saveWt').onclick = async () => { await bridge.invoke('setWebtriggerUrl', { url: $('wtUrl').value }); $('setupMsg').textContent = 'URL сохранён.'; };
-$('importBtn').onclick = async () => {
+$('saveWt').onclick = () => act(async () => { await bridge.invoke('setWebtriggerUrl', { url: $('wtUrl').value }); $('setupMsg').textContent = 'URL сохранён.'; });
+$('importBtn').onclick = () => act(async () => {
   const r = await bridge.invoke('importLocations', { csv: $('csv').value });
   $('setupMsg').textContent = `Импортировано: ${r.created}, пропущено дублей: ${r.skipped}`;
   boot = await bridge.invoke('getBootstrap'); renderLocPick();
-};
+});
 $('createBtn').onclick = async () => {
   const locationIds = [...document.querySelectorAll('.locc:checked')].map((c) => c.value);
   try {
@@ -130,6 +143,6 @@ $('demoBtn').onclick = async () => {
     location.reload();
   } catch (e) { $('setupMsg').textContent = 'Ошибка: ' + e.message; }
 };
-$('resetDemoBtn').onclick = async () => { await bridge.invoke('resetDemo'); location.reload(); };
+$('resetDemoBtn').onclick = () => act(async () => { await bridge.invoke('resetDemo'); location.reload(); });
 
 init().catch((e) => { $('empty').textContent = 'Ошибка загрузки: ' + e.message; });

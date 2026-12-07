@@ -58,7 +58,7 @@ ${error ? `<div class="err">${esc(error)}</div>` : already ? `
     <div class="card"><b>Что внедрено на вашей точке:</b>${reqs || '<div class="hint">Требования не заданы</div>'}</div>
     <div class="card">
       <b>Если что-то НЕ внедрено — причина:</b>
-      <select name="cause">${causes}</select>
+      <select name="cause"><option value="">Всё внедрено — причины нет</option>${causes}</select>
       <textarea name="comment" placeholder="Комментарий (необязательно)"></textarea>
     </div>
     <div class="card">

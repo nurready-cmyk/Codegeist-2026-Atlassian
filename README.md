@@ -24,11 +24,11 @@ Codegeist 2026 · Категория: Specialized Industries · Forge (Jira)
 npm install -g @forge/cli          # CLI Atlassian Forge
 forge login                        # email + API-токен с https://id.atlassian.com/manage-profile/security/api-tokens
 npm install                        # зависимости проекта
-cp node_modules/@forge/bridge/out/index.js static/app/bridge.js   # bridge для дашборда
+npm run build                      # собирает static/app/bridge.js для дашборда
 forge register                     # создаст app id в manifest.yml
 forge deploy                       # деплой
 forge install --site ВАШ-САЙТ.atlassian.net --product jira
-forge webtrigger                   # скопируйте URL — вставьте в дашборде «Настройка»
+forge webtrigger create            # скопируйте URL — вставьте в дашборде «Настройка»
 ```
 
 Нет тестового сайта? Создайте бесплатный: https://developer.atlassian.com/platform/forge/getting-started/ (раздел про developer site). В Jira создайте проект с ключом, например `WF`.
@@ -44,8 +44,16 @@ forge webtrigger                   # скопируйте URL — вставьт
 
 ### Известные точки проверки (зачем нужен спайк)
 - `FormData`/`Blob` для вложения в `src/jira.js` — если рантайм не примет, собираем multipart вручную (Buffer + boundary).
-- Поле токена в событии webtrigger: `queryParameters` vs `queryStringParameters` — код читает оба.
 - Лимит webtrigger ~5 МБ: фото сжимается на клиенте до ~150–200 КБ (base64 ~200–270 КБ) — запас есть.
+
+## Кто что может
+| Действие | Кто |
+|---|---|
+| Видеть кампанию и её статусы | доступ к проекту Jira (Browse) |
+| Создать кампанию, принять/отклонить доказательство, закрыть ре-аудит, видеть ссылки точек | администратор проекта |
+| Импорт точек, URL webtrigger, демо-данные, ручной запуск ре-аудита | администратор Jira |
+
+После провала ре-аудита точка отправляет новое подтверждение по той же ссылке (срок ссылки продлевается на 30 дней).
 
 ## Что осознанно НЕ строится в v1
 Rovo-агент (фаза 2, после ядра), MCP, Teamwork Graph, мобильное приложение, рейтинги точек.

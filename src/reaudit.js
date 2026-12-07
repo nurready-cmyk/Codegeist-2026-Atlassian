@@ -72,6 +72,7 @@ export async function processDueReaudits() {
 
 /** Результат ре-аудаита фиксирует проверяющий с дашборда. */
 export async function closeReaudit(aKey, outcome, note, accountId) {
+  if (outcome !== 'passed' && outcome !== 'failed') throw new Error('unknown outcome');
   const day = await get(`reauditOpen:${aKey}`);
   if (!day) throw new Error('reaudit not found or already closed');
   const recKey = `reaudit:${aKey}:${day}`;
@@ -86,11 +87,20 @@ export async function closeReaudit(aKey, outcome, note, accountId) {
   const assignment = await get(aKey);
   assignment.status = outcome === 'passed' ? 'reaudit_passed' : 'reaudit_failed';
   await set(aKey, assignment);
+  if (outcome === 'failed') await renewProofLink(aKey);
   if (outcome === 'failed' && rec.resultIssueKey) {
-    await addComment(rec.resultIssueKey, `Ре-аудит НЕ пройден: ${note || 'результат не сохранился'}. Требуется повторное внедрение.`);
+    await addComment(rec.resultIssueKey, `Ре-аудит НЕ пройден: ${note || 'результат не сохранился'}. Требуется повторное внедрение и новое подтверждение по той же ссылке.`);
   }
   await logEvent(aKey, `reaudit_${outcome}`, { by: accountId, note });
   return rec;
+}
+
+/** Ссылка точки живёт 30 дней; к моменту провала ре-аудита она могла истечь — продлеваем. */
+async function renewProofLink(aKey) {
+  const token = await get(`tokenByAssign:${aKey}`);
+  const record = token && (await get(`token:${token}`));
+  if (!record) return;
+  await set(`token:${token}`, { ...record, expiresAt: new Date(Date.now() + 30 * 86400000).toISOString() });
 }
 
 /** Daily scheduled trigger из манифеста. */
