@@ -22,8 +22,15 @@ test('причины: маршрутизация ЦО vs точка', () => {
   assert.equal(isHQCause('store_overload'), false);
   assert.equal(isHQCause('unknown_code'), false);
 });
-test('все коды причин имеют подпись', () => {
-  for (const [, v] of Object.entries(CAUSE_CODES)) assert.ok(v.label.length > 3);
+test('every cause and UI string exists in both languages', async () => {
+  const { DICT } = await import('../src/i18n.js');
+  const { UI } = await import('../static/strings.js');
+  for (const code of Object.keys(CAUSE_CODES)) assert.ok(DICT.en[`cause_${code}`] && DICT.ru[`cause_${code}`], code);
+  assert.deepEqual(Object.keys(DICT.en).sort(), Object.keys(DICT.ru).sort());
+  assert.deepEqual(Object.keys(UI.en).sort(), Object.keys(UI.ru).sort());
+  const fs = await import('node:fs');
+  const source = fs.readFileSync(new URL('../static/ui.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../static/app/index.html', import.meta.url), 'utf8');
+  for (const [, key] of source.matchAll(/(?:data-i="|u\(')(u_[a-z_]+)/g)) assert.ok(UI.en[key], `missing string ${key}`);
 });
 test('daysBetween: граничные случаи', () => {
   assert.equal(daysBetween('2026-12-01T00:00:00Z', new Date('2026-12-02T00:00:00Z')), 1);

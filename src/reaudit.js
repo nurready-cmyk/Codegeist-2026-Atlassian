@@ -1,5 +1,6 @@
 import { get, set, del, logEvent, todayKey } from './store.js';
 import { createIssue, linkIssues, addComment } from './jira.js';
+import { t } from './i18n.js';
 
 /**
  * Выборочный повторный аудит («цифровой тайный покупатель»).
@@ -49,10 +50,13 @@ export async function processDueReaudits() {
       await set(recKey, rec);
 
       const campaign = await get(`campaign:${assignment.campaignId}`);
+      const location = await get(`location:${assignment.locationId}`);
+      const name = location?.name || assignment.locationId;
+      const L = campaign.lang;
       const issueKey = await createIssue(
         campaign.projectKey,
-        `[Ре-аудит] ${assignment.locationId} — кампания «${campaign.name}»`,
-        `Повторная проверка подтверждённого внедрения (выборочный аудит).\nТочка: ${assignment.locationId}\nИсходная задача: ${assignment.issueKey}\nПроверить: результат на месте соответствует подтверждению.`,
+        `[${t(L, 'j_reaudit')}] ${name} — ${t(L, 'j_campaign_word')} "${campaign.name}"`,
+        `${t(L, 'j_reaudit_body')}\n${t(L, 'j_location')}: ${name}\n${t(L, 'j_source')}: ${assignment.issueKey}`,
         ['wavefront-reaudit', `campaign-${assignment.campaignId}`]
       );
       await linkIssues(issueKey, assignment.issueKey, 'Relates');
@@ -86,10 +90,12 @@ export async function closeReaudit(aKey, outcome, note, accountId) {
 
   const assignment = await get(aKey);
   assignment.status = outcome === 'passed' ? 'reaudit_passed' : 'reaudit_failed';
+  if (outcome === 'failed') assignment.rejectNote = note || ''; // shown to the location on its proof page
   await set(aKey, assignment);
   if (outcome === 'failed') await renewProofLink(aKey);
   if (outcome === 'failed' && rec.resultIssueKey) {
-    await addComment(rec.resultIssueKey, `Ре-аудит НЕ пройден: ${note || 'результат не сохранился'}. Требуется повторное внедрение и новое подтверждение по той же ссылке.`);
+    const L = (await get(`campaign:${assignment.campaignId}`))?.lang;
+    await addComment(rec.resultIssueKey, `${t(L, 'j_ra_failed')}: ${note || t(L, 'j_ra_default')}. ${t(L, 'j_ra_next')}`);
   }
   await logEvent(aKey, `reaudit_${outcome}`, { by: accountId, note });
   return rec;

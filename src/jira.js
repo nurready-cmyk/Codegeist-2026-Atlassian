@@ -79,6 +79,13 @@ export async function attachPhoto(issueKey, bytes, filename) {
   return Array.isArray(body) ? body[0].id : body.id;
 }
 
+/** Attachment bytes as the current user, so Jira's own permissions apply. */
+export async function readAttachment(attachmentId) {
+  const res = await api.asUser().requestJira(route`/rest/api/3/attachment/content/${attachmentId}?redirect=false`);
+  if (!res.ok) throw new Error(`readAttachment failed: ${res.status}`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
 function textToAdf(text) {
   return {
     type: 'doc',

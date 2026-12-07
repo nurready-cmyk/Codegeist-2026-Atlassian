@@ -20,7 +20,7 @@ modules:
         - How is the current rollout campaign doing?
         - Any systemic HQ failures right now?
         - What should we fix first?
-        - Как идёт внедрение по сети?
+        - Which locations have not sent proof?
       prompt: resource:agent-prompts;analyst-instructions.md
 
   action:

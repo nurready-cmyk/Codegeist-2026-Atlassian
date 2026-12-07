@@ -28,16 +28,16 @@ verification, rejection, re-audit closure, and proof links require project admin
 site-level settings and demo seeding require Jira admin. The app keeps no role model of
 its own.
 
+**Proof photos.** Read back `asUser`, so Jira's own attachment permissions apply.
+
 **Jira writes.** Performed `asApp` with least-privilege scopes (`read:jira-work`,
 `write:jira-work`, `storage:app`). The app never requests user consent for write access.
 
 ## Known limitations (by design, for v1)
 
 - A proof link authorizes whoever holds it. Treat links as secrets: send them to the
-  location's manager only. The token record has an `active` flag that is enforced on
-  every request, but **v1 ships no self-serve revocation**: there is no admin button or
-  API to deactivate a leaked link (re-creating the campaign does not help — old tokens
-  still resolve to their assignments). All submissions are recorded in the event journal.
+  location's manager only. A project administrator can revoke a link or issue a new one;
+  the old token stops working at once. Link changes are recorded in the event journal.
 - Magic-byte validation confirms a file is an image; it is not a full malware scanner.
   Photos become Jira attachments, so Jira's own attachment handling applies.
 - Rate limiting is per token, not global. Enumerating tokens is impractical

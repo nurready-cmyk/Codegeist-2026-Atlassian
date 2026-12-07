@@ -1,84 +1,85 @@
 import { CAUSE_CODES } from './campaign.js';
+import { t, pickLang, causeLabel } from './i18n.js';
 
-/** Экранирование HTML: названия и требования вводятся офисом — выводим как текст, не как разметку. */
+/** Escape user-entered text: campaign, location and requirement names are data, never markup. */
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-/** JSON для вставки внутрь <script>: без '<' строка не может закрыть тег. */
+/** JSON inside <script>: without '<' a value cannot close the tag. */
 const jsonInScript = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
 
-/**
- * HTML-форма доказательства для точки. Отдаётся webtrigger'ом.
- * Мобильная, без логина. Фото сжимается на клиенте (canvas → JPEG, max 1200px, q0.7 ≈ 150–200 КБ).
- * POST идёт на тот же URL (единый webtrigger). submissionId = crypto.randomUUID() — идемпотентность.
- */
-export function renderProofPage({ token = '', campaign, location, already = false, error = '' }) {
-  const causes = Object.entries(CAUSE_CODES)
-    .map(([code, c]) => `<option value="${code}">${c.label}</option>`)
-    .join('');
+/** Mobile proof form. The photo is compressed on the device (max 1200px, JPEG 0.7). */
+export function renderProofPage({ lang = 'en', token = '', campaign, location, already = false, sentBack = null, error = '' }) {
+  const L = pickLang(lang);
+  const T = (k) => esc(t(L, k));
+  const other = L === 'en' ? 'ru' : 'en';
+  const causes = Object.keys(CAUSE_CODES).map((code) => `<option value="${code}">${esc(causeLabel(L, code))}</option>`).join('');
   const reqs = (campaign?.requirements || [])
-    .map((r, i) => `
-      <label class="req">
-        <input type="checkbox" name="req_${i}" value="done" />
-        <span>${esc(r.label)}</span>
-      </label>`)
+    .map((r, i) => `<label class="req"><input type="checkbox" name="req_${i}" value="done" /><span>${esc(r.label)}</span></label>`)
     .join('');
+  const langLink = token ? `<a class="lang" href="?token=${encodeURIComponent(token)}&amp;lang=${other}">${other.toUpperCase()}</a>` : '';
 
   return `<!doctype html>
-<html lang="ru">
+<html lang="${L}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Подтверждение внедрения</title>
+<title>${T('p_title')}</title>
 <style>
   :root { color-scheme: dark; }
   body { margin:0; font:16px/1.45 -apple-system, 'Segoe UI', Roboto, sans-serif; background:#101418; color:#e8eaed; }
   main { max-width:480px; margin:0 auto; padding:20px 16px 40px; }
-  h1 { font-size:20px; margin:0 0 4px; }
+  h1 { font-size:21px; margin:0 0 4px; }
   .sub { color:#9aa3ad; font-size:14px; margin-bottom:20px; }
+  .lang { float:right; color:#9aa3ad; border:1px solid #333c47; border-radius:8px; padding:4px 10px; text-decoration:none; font-size:13px; }
   .card { background:#171c22; border:1px solid #262d36; border-radius:14px; padding:16px; margin-bottom:14px; }
-  .req { display:flex; gap:12px; align-items:flex-start; padding:10px 0; border-bottom:1px solid #262d36; }
+  .req { display:flex; gap:12px; align-items:flex-start; padding:12px 0; border-bottom:1px solid #262d36; }
   .req:last-child { border-bottom:none; }
-  .req input { width:22px; height:22px; accent-color:#3ddc97; }
-  select, textarea, button { width:100%; font:inherit; border-radius:10px; border:1px solid #333c47; background:#0d1116; color:#e8eaed; padding:12px; }
-  textarea { min-height:64px; margin-top:10px; }
-  .photo { margin:10px 0; }
-  button { margin-top:16px; background:#3ddc97; color:#06251a; font-weight:700; border:none; padding:14px; }
+  .req input { width:24px; height:24px; accent-color:#3ddc97; flex:none; }
+  select, textarea, button { box-sizing:border-box; width:100%; font:inherit; border-radius:10px; border:1px solid #333c47; background:#0d1116; color:#e8eaed; padding:12px; margin-top:10px; }
+  textarea { min-height:64px; }
+  input[type=file] { margin:12px 0 0; max-width:100%; }
+  button { background:#3ddc97; color:#06251a; font-weight:700; border:none; padding:15px; }
   button:disabled { opacity:.5; }
   .ok { background:#0f2b21; border:1px solid #3ddc97; color:#baf5dd; border-radius:14px; padding:18px; text-align:center; }
-  .err { background:#2b1518; border:1px solid #e0655f; color:#ffc9c6; border-radius:14px; padding:14px; }
+  .err { background:#2b1518; border:1px solid #e0655f; color:#ffc9c6; border-radius:14px; padding:14px; margin-top:12px; }
   .hint { color:#9aa3ad; font-size:13px; margin-top:10px; }
 </style>
 </head>
 <body><main id="app">
-${error ? `<div class="err">${esc(error)}</div>` : already ? `
-  <div class="ok">Подтверждение уже отправлено и находится на проверке у офиса.<br/>Если это ошибка — свяжитесь с офисом.</div>
-` : `
+${error ? `<div class="err">${esc(error)}</div>` : already ? `${langLink}<div class="ok" style="clear:both">${T('p_already')}</div>` : `
+  ${langLink}
   <h1>${esc(campaign.name)}</h1>
-  <div class="sub">Точка: <b>${esc(location?.name || '')}</b> · Внедрить до: ${esc(campaign.deadline)}</div>
+  ${sentBack === null ? '' : `<div class="err" style="margin:0 0 14px"><b>${T('p_sent_back')}</b>${sentBack ? `<br />${esc(sentBack)}` : ''}</div>`}
+  <div class="sub">${T('p_location')}: <b>${esc(location?.name || '')}</b> · ${T('p_due')}: ${esc(campaign.deadline)}</div>
   <form id="f">
-    <div class="card"><b>Что внедрено на вашей точке:</b>${reqs || '<div class="hint">Требования не заданы</div>'}</div>
+    <div class="card"><b>${T('p_done')}</b>${reqs || `<div class="hint">${T('p_no_reqs')}</div>`}</div>
     <div class="card">
-      <b>Если что-то НЕ внедрено — причина:</b>
-      <select name="cause"><option value="">Всё внедрено — причины нет</option>${causes}</select>
-      <textarea name="comment" placeholder="Комментарий (необязательно)"></textarea>
+      <b>${T('p_why')}</b>
+      <select name="cause"><option value="">${T('p_all_done')}</option>${causes}</select>
+      <textarea name="comment" maxlength="500" placeholder="${T('p_comment')}"></textarea>
     </div>
     <div class="card">
-      <b>Фото-доказательство:</b>
-      <div class="photo"><input type="file" id="photo" accept="image/*" capture="environment" required /></div>
-      <div class="hint">Фото сжимается на устройстве и прикрепляется к задаче офиса.</div>
-      <img id="preview" style="max-width:100%;border-radius:10px;margin-top:8px;display:none" />
+      <b>${T('p_photo')}</b>
+      <input type="file" id="photo" accept="image/*" capture="environment" />
+      <div class="hint">${T('p_photo_hint')}</div>
+      <img id="preview" alt="" style="max-width:100%;border-radius:10px;margin-top:8px;display:none" />
     </div>
-    <button id="send" type="submit">Отправить подтверждение</button>
-    <div class="hint">Нажимая «Отправить», вы подтверждаете достоверность данных. Отправка займёт ~30 секунд.</div>
+    <button id="send" type="submit">${T('p_send')}</button>
+    <div class="hint">${T('p_note')}</div>
   </form>
-  <div id="status"></div>
+  <div id="status" role="status"></div>
 `}
 </main>
 <script>
 const TOKEN = ${jsonInScript(token)};
+const LANG = ${jsonInScript(L)};
+const MSG = ${jsonInScript(Object.fromEntries(['p_send', 'p_sending', 'p_add_photo', 'p_pick_cause', 'p_ok', 'p_error', 'p_retry'].map((k) => [k, t(L, k)])))};
+const REQS = ${jsonInScript((campaign?.requirements || []).map((r) => r.label))};
 const f = document.getElementById('f');
 if (f) {
   const preview = document.getElementById('preview');
+  const status = document.getElementById('status');
   let compressed = '';
+  const fail = (text) => { const d = document.createElement('div'); d.className = 'err'; d.textContent = text; status.replaceChildren(d); };
 
   function compress(file) {
     return new Promise((resolve, reject) => {
@@ -107,32 +108,29 @@ if (f) {
 
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!compressed) { alert('Добавьте фото'); return; }
-    const btn = document.getElementById('send');
-    btn.disabled = true; btn.textContent = 'Отправка…';
+    status.replaceChildren();
     const fd = new FormData(f);
-    const results = ${jsonInScript((campaign?.requirements || []).map((r) => r.label))}.map((label, i) => ({
-      label, done: fd.get('req_' + i) === 'done'
-    }));
+    const results = REQS.map((label, i) => ({ label, done: fd.get('req_' + i) === 'done' }));
+    if (!fd.get('cause') && results.some((r) => !r.done)) return fail(MSG.p_pick_cause);
+    if (!compressed) return fail(MSG.p_add_photo);
+    const btn = document.getElementById('send');
+    btn.disabled = true; btn.textContent = MSG.p_sending;
     try {
-      const res = await fetch(location.pathname + '?token=' + encodeURIComponent(TOKEN), {
+      const res = await fetch(location.pathname + '?token=' + encodeURIComponent(TOKEN) + '&lang=' + LANG, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          token: TOKEN,
-          submissionId: crypto.randomUUID(),
-          results,
-          causeCode: fd.get('cause'),
-          comment: fd.get('comment') || '',
-          photoBase64: compressed.split(',')[1],
+          submissionId: crypto.randomUUID(), results, causeCode: fd.get('cause'),
+          comment: fd.get('comment') || '', photoBase64: compressed.split(',')[1],
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
-      document.getElementById('app').innerHTML = '<div class="ok">Принято. Офис увидит ваше подтверждение в задаче точки.<br/>Спасибо!</div>';
+      const ok = document.createElement('div'); ok.className = 'ok'; ok.textContent = MSG.p_ok;
+      document.getElementById('app').replaceChildren(ok);
     } catch (err) {
-      btn.disabled = false; btn.textContent = 'Отправить подтверждение';
-      document.getElementById('status').innerHTML = '<div class="err">Ошибка: ' + err.message + '<br/>Повторная отправка безопасна — дубль не создастся.</div>';
+      btn.disabled = false; btn.textContent = MSG.p_send;
+      fail(MSG.p_error + ': ' + err.message + ' ' + MSG.p_retry);
     }
   });
 }

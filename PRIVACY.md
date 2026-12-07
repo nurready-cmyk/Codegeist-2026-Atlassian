@@ -28,19 +28,26 @@ and proof photo attachments, created via the Jira REST API with the `wavefront` 
 ## What the app does NOT do
 
 - No analytics, tracking, or telemetry. No cookies (the proof page uses a URL token only).
-- No data leaves the Atlassian platform: there are no third-party endpoints in the app.
+- The app declares no third-party endpoints; its own data stays on the Atlassian platform
+  (see the WhatsApp note below).
 - No collection of submitter identity: location staff submit proof via a link, without
   accounts. The app does not ask for their names, emails, or phone numbers.
-- Location contact details are never sent to the browser — the dashboard API strips them
-  (they exist only for HQ's offline reference, e.g. to paste a link into WhatsApp).
+- Location contact details are sent to the browser only for project administrators, and only
+  as the phone number used to open WhatsApp. Other users do not receive them.
+- Opening WhatsApp is the user's own action: it opens `wa.me` with that number and a message
+  containing the campaign name, location name and proof link. WhatsApp's terms apply to it.
 
 ## Who can see what
 
 - Proof links are capability URLs: anyone holding a link can view that location's form
-  and submit proof for it. Links are random (40 characters), expire after 30 days,
-  and are rate-limited (10 requests per 10 minutes per link). The data model has an
-  `active` flag that is enforced on every request, but v1 has no self-serve revocation —
-  see SECURITY.md, "Known limitations".
+  and submit proof for it. Links are random, expire after 30 days, are rate-limited
+  (10 requests per 10 minutes per link), and a project administrator can revoke or replace
+  them in the dashboard.
+- Proof photos, checklist results and comments are shown in the dashboard to users who can
+  browse the campaign's Jira project.
+- The Wavefront Analyst Rovo agent receives campaign names, location names, statuses, causes
+  and exposure figures for projects the asking user can access. Its actions never return
+  link tokens or contact details.
 - Dashboard data is visible only to users with access to the campaign's Jira project.
   Proof links and management actions additionally require project admin rights.
   The app checks permissions against Jira itself (`asUser` permission queries) and
@@ -57,7 +64,7 @@ and proof photo attachments, created via the Jira REST API with the `wavefront` 
   data outside that storage and the customer's Jira site.
 - Jira issues, comments, and photo attachments created by the app stay in Jira until
   removed manually (search for the `wavefront` label).
-- Demo data is labeled "ДЕМО:" / "демонстрационные данные". The "Убрать демо" button
+- Demo data is labeled "DEMO". The "Remove demo" button
   removes demo entries from the app's indexes; it does not delete Jira issues.
 
 ## Contact

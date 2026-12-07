@@ -1,72 +1,101 @@
-# Codegeist-2026-Atlassian — Wavefront — контроль внедрения решений в распределённых сетях точек
+# Wavefront — did the decision actually reach every location?
 
-Codegeist 2026 · Категория: Specialized Industries · Forge (Jira)
+A Forge app for Jira that verifies the rollout of management decisions across a network of
+stores, coffee shops or service points. Atlassian Codegeist 2026 · Specialized Industries.
 
-**Что это:** офис создаёт кампанию (решение + ожидаемый эффект + дедлайн + требования) →
-точки получают ссылку в WhatsApp и за ~30 секунд отправляют доказательство без аккаунта и лицензии →
-офис проверяет → причины срыва маршрутизируются: ЦО — одна группированная задача на причину,
-точке — напоминание → через 7 дней выборочный ре-аудит (25%) измеряет достоверность «выполнено».
+1. Head office creates a campaign: the decision, a deadline, a checklist and the expected
+   effect per day. Wavefront creates an epic and one task per location.
+2. Each location gets a personal link (one tap to send in WhatsApp). Staff send a checklist
+   and a photo from a phone, **without a Jira account**.
+3. The reviewer sees the photo and the checklist and accepts or sends back with a reason.
+4. Blockers are routed: head office causes become **one task per cause**; location causes
+   become a reminder on the location task.
+5. A random 25% of accepted locations are re-checked after 7 days.
+6. The **Wavefront Analyst** Rovo agent answers "how is the rollout going?".
 
----
+The interface is available in English and Russian; currency is USD, EUR, GBP or KZT.
 
-## День 1 — пошагово (спайк)
+## Try it (about 5 minutes)
 
-### Вариант A (рекомендуется): GitHub Codespaces — всё в браузере, ничего не ставим
-1. Создайте репозиторий на GitHub и загрузите папку `wavefront` (или попросите Kiro запушить).
-2. На странице репозитория: **Code → Codespaces → Create codespace**.
-3. В терминале codespace выполняйте команды ниже.
+You need a Jira Cloud site where you are a Jira administrator, and a project that has the
+`Epic` and `Task` issue types and the `Relates` link type (the defaults of an English site).
 
-### Вариант B: свой компьютер
-Установите Node.js 20+ с https://nodejs.org и выполняйте команды в терминале папки `wavefront`.
+1. Install the app, open **Apps → Wavefront**, and allow access if Jira asks.
+2. Type the project key and press **Load demo data**. You get 12 labeled demo locations in
+   different states. This creates real Jira issues in that project.
+3. **Proof to review:** compare the photo with the checklist, accept one, send one back.
+4. **Systemic HQ blockers:** several locations with the same cause show as one line (and one
+   Jira task).
+5. **Location links:** copy the link of a rejected location, open it on a phone, send a photo.
+   It appears in the review list and as an attachment on the location's task.
+6. **Open re-audits:** mark one as *Holds* or *Does not hold*.
+7. Press **New campaign** to run it on your own locations and numbers.
 
-### Команды
+**Run re-audit now** runs the same handler as the daily trigger. It only picks up re-audits
+that are already due (7 days after acceptance), so on a fresh install it usually reports 0.
+
+## Who can do what
+
+| Action | Who |
+|---|---|
+| See a campaign, its statuses and proof photos | users who can browse the Jira project |
+| Create a campaign, accept or send back, close a re-audit, see and revoke links | project administrators |
+| Import locations, load or remove demo data, run re-audit manually | Jira administrators |
+
+Permissions are asked from Jira itself and fail closed. See [SECURITY.md](SECURITY.md) and
+[PRIVACY.md](PRIVACY.md).
+
+## Build and deploy
+
+Requires Node.js 22 or 24 and the Forge CLI.
+
 ```bash
-npm install -g @forge/cli          # CLI Atlassian Forge
-forge login                        # email + API-токен с https://id.atlassian.com/manage-profile/security/api-tokens
-npm install                        # зависимости проекта
-npm run build                      # собирает static/app/bridge.js для дашборда
-forge register                     # создаст app id в manifest.yml
-forge deploy                       # деплой
-forge install --site ВАШ-САЙТ.atlassian.net --product jira
+npm install -g @forge/cli
 ```
 
-Нет тестового сайта? Создайте бесплатный: https://developer.atlassian.com/platform/forge/getting-started/ (раздел про developer site). В Jira создайте проект с ключом, например `WF`.
+```bash
+forge login
+```
 
-### Сценарий проверки спайка (это и есть gates дня 1)
-1. Дашборд: меню Jira → **Wavefront** → «Настройка» → импорт точек (3–5 строк) → создать кампанию.
-2. В дашборде скопируйте ссылку точки, **откройте на телефоне** (можно просто в браузере).
-3. Отметьте требования, выберите причину «ЦО: не пришло обновление POS», сделайте фото, отправьте.
-4. **Gate 1:** фото появилось вложением в задаче точки в Jira. Не появилось — смотрим логи: `forge logs`.
-5. Отправьте форму повторно — **Gate 2:** дубль не создался (ответ `duplicate: true`).
-6. Дашборд → «Принять» у точки → «Запустить ре-аудит сейчас».
-7. На чистом сайте (второй тестовый): `forge install` туда и пройдите п.1–4 — **Gate 3: install link работает не только у вас**.
+```bash
+npm install
+```
 
-### Известные точки проверки (зачем нужен спайк)
-- `FormData`/`Blob` для вложения в `src/jira.js` — если рантайм не примет, собираем multipart вручную (Buffer + boundary).
-- Лимит webtrigger ~5 МБ: фото сжимается на клиенте до ~150–200 КБ (base64 ~200–270 КБ) — запас есть.
+```bash
+npm test
+```
 
-## Кто что может
-| Действие | Кто |
+```bash
+npm run build
+```
+
+```bash
+forge register
+```
+
+```bash
+forge deploy
+```
+
+```bash
+forge install --site YOUR-SITE.atlassian.net --product jira
+```
+
+Run `npm run build` before every deploy that changes `static/`.
+
+## Layout
+
+| Path | What it is |
 |---|---|
-| Видеть кампанию и её статусы | доступ к проекту Jira (Browse) |
-| Создать кампанию, принять/отклонить доказательство, закрыть ре-аудит, видеть ссылки точек | администратор проекта |
-| Импорт точек, демо-данные, ручной запуск ре-аудита | администратор Jira |
+| `src/resolver.js` | dashboard backend |
+| `src/webtrigger.js`, `src/proofPage.js` | the public mobile proof form |
+| `src/campaign.js`, `src/overview.js`, `src/reaudit.js` | domain logic |
+| `src/rovo.js`, `prompts/` | Rovo agent actions and instructions |
+| `static/ui.js`, `static/app/index.html` | dashboard (Custom UI) |
+| `tests/` | `node --test` with an in-memory fake of Forge and Jira |
 
-После провала ре-аудита точка отправляет новое подтверждение по той же ссылке (срок ссылки продлевается на 30 дней).
+## Limits
 
-## Что осознанно НЕ строится в v1
-Rovo-агент (фаза 2, после ядра), MCP, Teamwork Graph, мобильное приложение, рейтинги точек.
-
-## Проверки кода
-`npm test` — unit-тесты ядра (экспозиция, причины, валидация изображений, импорт точек). Заложено: rate-limit webtrigger (10 запросов/10 мин на токен), идемпотентность по submissionId, проверка сигнатуры изображения, защита от коллизий точек.
-
-## Judge Path — сценарий проверки для судьи (5 минут)
-1. Установите приложение по installation link → Jira → меню приложений → **Wavefront**.
-2. «Настройка» → укажите ключ проекта (WF) → **«Загрузить демо-данные»**.
-3. Главный экран: кольцо VER, сетка 12 точек, **1 системный сбой ЦО (POS, 3 точки)**, очередь «что чинить первым» с экспозицией в ₸.
-4. Откройте ссылку любой молчащей точки (список «Ссылки для точек») на телефоне или в браузере → чек-лист → причина → фото → отправка (~30 сек, без логина).
-5. Фото появилось вложением в задаче точки. На дашборде точка стала жёлтой → «Принять».
-6. «Ре-аудит сейчас» — ручной запуск того же обработчика, что работает по расписанию.
-7. Создайте СВОЮ кампанию («Настройка» → «Новая кампания») — система посчитает на ваших данных, не на заготовленных.
-
-Всё демо помечено «ДЕМО:» и «демонстрационные данные».
+- Tests run against a fake of Forge and Jira; they do not replace a check on a real site.
+- Re-audit sample results are not extrapolated to the whole network.
+- "Estimated exposure" is days overdue × the effect per day you entered. It is not a loss.

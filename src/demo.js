@@ -1,165 +1,134 @@
-import { get, set, del, pushIndex, logEvent, assignKey, todayKey } from './store.js';
-import { createCampaignFlow, routeCause } from './campaign.js';
-import { createIssue, linkIssues } from './jira.js';
+import { get, set, pushIndex, logEvent, assignKey, todayKey } from './store.js';
+import { createCampaignRecord, addLocationsBatch, routeCause, BATCH_SIZE } from './campaign.js';
+import { createIssue, linkIssues, attachPhoto } from './jira.js';
+import { pickLang, t } from './i18n.js';
+import { DEMO_PHOTO_BASE64 } from './demoPhoto.js';
 
 /**
- * Демо-данные для судей и видео: кампания «идёт 12 дней», 12 точек со смешанными статусами.
- * Все сущности реально создаются в системе (эпик, задачи, вложения-метаданные, ре-аудиты) —
- * это НЕ нарисованный экран. В демо подписываем «демонстрационные данные».
- *
- * Распределение: 3 verified, 1 ре-аудит пройден, 1 провален, 1 открыт,
- * 3 submitted с причиной «ЦО: POS» (системный сбой), 1 «нет материалов», 1 «точка», 1 rejected.
+ * Demo data creates real Jira work (epic, tasks, HQ blockers, one open re-audit, sample photos).
+ * Split into start → add batches → finish so that no single call runs long.
+ * Mix: 3 verified, 1 re-audit passed, 1 failed, 1 open, 3 submitted with the same HQ cause,
+ * 1 missing materials, 1 location-side cause, 1 rejected.
  */
+const TEXT = {
+  en: {
+    name: 'DEMO: New winter menu', currency: 'USD', low: 15, high: 30,
+    reqs: ['New menu is displayed at the counter', 'Prices are updated in the register', 'Baristas are trained on the new drinks'],
+    cities: ['Almaty', 'Astana', 'Shymkent', 'Karaganda', 'Aktobe'],
+    streets: ['Abay 12', 'Dostyk 5', 'Seifullin 34', 'Tole Bi 89', 'Zhibek Zholy 51', 'Rozybakiev 103', 'Mangilik El 20', 'Kabanbay 17', 'Turan 8', 'Pushkin 9', 'Gagarin 26', 'Nazarbayev 3'],
+    pos: 'The register update never arrived', materials: 'No syrups or cups', overload: 'Not enough people on shift', blurry: 'The photo is unreadable, please send again',
+  },
+  ru: {
+    name: 'ДЕМО: Новое зимнее меню', currency: 'KZT', low: 3000, high: 6000,
+    reqs: ['Новое меню вывешено на витрине', 'Цены в кассе обновлены', 'Бариста обучены новым напиткам'],
+    cities: ['Алматы', 'Астана', 'Шымкент', 'Караганда', 'Актобе'],
+    streets: ['Абай 12', 'Достык 5', 'Сейфуллина 34', 'Толе би 89', 'Жибек Жолы 51', 'Розыбакиева 103', 'Мангилик Ел 20', 'Кабанбай 17', 'Туран 8', 'Пушкина 9', 'Гагарина 26', 'Назарбаева 3'],
+    pos: 'Обновление кассы так и не пришло', materials: 'Нет сиропов и стаканов', overload: 'Не хватает людей в смене', blurry: 'Фото нечитаемое — отправьте повторно',
+  },
+};
+const CITY_OF = [0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 3, 4];
 
-const DEMO_LOCS = [
-  ['Абай 12', 'Алматы'], ['Достык 5', 'Алматы'], ['Сейфуллина 34', 'Алматы'],
-  ['Толе би 89', 'Алматы'], ['Жибек Жолы 51', 'Алматы'], ['Розыбакиева 103', 'Алматы'],
-  ['Мангилик Ел 20', 'Астана'], ['Кабанбай 17', 'Астана'], ['Туран 8', 'Астана'],
-  ['Пушкина 9', 'Шымкент'], ['Гагарина 26', 'Караганда'], ['Назарбаева 3', 'Актобе'],
-];
-
-export async function seedDemoFlow(projectKey) {
-  if (!projectKey) throw new Error('Укажите ключ проекта Jira (напр. WF)');
-  await set('settings:projectKey', projectKey);
-  const now = Date.now();
-
-  const locations = [];
-  for (const [name, region] of DEMO_LOCS) {
-    const id = `demo_${name.toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '_')}`;
-    if (!(await get(`location:${id}`))) {
-      await set(`location:${id}`, { id, name, region, contact: '', demo: true });
-      await pushIndex('locations:index', id);
-    }
-    locations.push(await get(`location:${id}`));
+export async function startDemo(projectKey, lang) {
+  if (!projectKey) throw new Error('Enter the Jira project key, for example WF.');
+  const L = pickLang(lang);
+  const x = TEXT[L];
+  const locationIds = [];
+  for (let i = 0; i < x.streets.length; i++) {
+    const id = `demo_${L}_${i}`;
+    await set(`location:${id}`, { id, name: x.streets[i], region: x.cities[CITY_OF[i]], contact: '', demo: true });
+    await pushIndex('locations:index', id);
+    locationIds.push(id);
   }
-
-  const campaign = await createCampaignFlow({
-    name: 'ДЕМО: Новое зимнее меню',
-    deadline: todayKey(new Date(now - 5 * 864e5)),
-    upliftLow: 3000, upliftHigh: 6000,
-    requirements: [
-      { label: 'Новое меню вывешено на витрине' },
-      { label: 'Цены в кассе обновлены' },
-      { label: 'Бариста обучены новым напиткам' },
-    ],
-    projectKey, locations,
+  const campaign = await createCampaignRecord({
+    name: x.name, deadline: todayKey(new Date(Date.now() - 5 * 864e5)), upliftLow: x.low, upliftHigh: x.high,
+    currency: x.currency, lang: L, requirements: x.reqs.map((label) => ({ label })), projectKey, demo: true,
   });
-  const cid = campaign.id;
+  return { campaignId: campaign.id, locationIds };
+}
 
-  const patch = async (i, fn) => {
-    const aKey = assignKey(cid, locations[i].id);
-    const a = await get(aKey);
-    await fn(a, aKey);
+export async function finishDemo(campaignId) {
+  const campaign = await get(`campaign:${campaignId}`);
+  if (!campaign?.demo) throw new Error('Not a demo campaign.');
+  if (campaign.demoSeeded) return { ok: true, campaignId };
+  const x = TEXT[campaign.lang];
+  const now = Date.now();
+  const ago = (days) => new Date(now - days * 864e5).toISOString();
+  const key = (i) => assignKey(campaignId, `demo_${campaign.lang}_${i}`);
+  const photo = Buffer.from(DEMO_PHOTO_BASE64, 'base64');
+
+  const apply = async (i, patch, proof) => {
+    const aKey = key(i);
+    const a = { ...(await get(aKey)), ...patch };
     await set(aKey, a);
-    return { a, aKey };
+    let record = null;
+    if (proof) {
+      // A missing sample photo must not stop the demo.
+      const attachmentId = await attachPhoto(a.issueKey, photo, `demo-proof-${i}.jpg`).catch((e) => { console.error(e); return null; });
+      record = {
+        submissionId: `seed-${campaignId}-${i}`, attachmentIds: attachmentId ? [attachmentId] : [],
+        results: campaign.requirements.map((r, n) => ({ label: r.label, done: !proof.causeCode || n !== 1 })),
+        causeCode: proof.causeCode || '', comment: proof.comment || '', submittedAt: ago(1),
+      };
+      await set(`proof:${aKey}`, record);
+    }
+    await logEvent(aKey, patch.status, { seed: true });
+    return { a, aKey, record };
   };
-  const demoProof = (cid2, i, causeCode) => ({
-    submissionId: `seed-${cid2}-${i}`, attachmentIds: [], results: campaign.requirements.map((r) => ({ label: r.label, done: true })),
-    causeCode, comment: '', submittedAt: new Date(now - 864e5).toISOString(),
-  });
-  const duePush = async (day, aKey) => {
+  const reauditRecord = async (aKey, when, record) => {
+    const day = todayKey(new Date(when));
+    await set(`reaudit:${aKey}:${day}`, record);
     const due = await get(`reaudit:due:${day}`, []);
     due.push(aKey);
     await set(`reaudit:due:${day}`, due);
+    return day;
   };
+  const verified = (status) => ({ status, submittedAt: ago(4), verifiedAt: ago(3), verifiedBy: 'demo' });
 
-  // 0–2: verified (чистые)
-  for (const i of [0, 1, 2]) {
-    await patch(i, async (a, aKey) => {
-      a.status = 'verified';
-      a.submittedAt = new Date(now - 4 * 864e5).toISOString();
-      a.verifiedAt = new Date(now - 3 * 864e5).toISOString();
-      a.verifiedBy = 'demo';
-      await set(`proof:${aKey}`, { ...demoProof(cid, i, 'other'), submittedAt: a.submittedAt });
-      await logEvent(aKey, 'verified', { by: 'demo', seed: true });
-    });
+  for (const i of [0, 1, 2]) await apply(i, verified('verified'));
+  for (const [i, outcome, days] of [[3, 'passed', 2], [4, 'failed', 1]]) {
+    const { aKey } = await apply(i, verified(`reaudit_${outcome}`));
+    await reauditRecord(aKey, now - days * 864e5, { scheduledFor: ago(days), status: 'closed', outcome, checkedAt: ago(days), resultIssueKey: null });
   }
-
-  // 3: ре-аудит пройден
   {
-    const { aKey } = await patch(3, async (a, k) => {
-      a.status = 'reaudit_passed'; a.verifiedAt = new Date(now - 4 * 864e5).toISOString(); a.verifiedBy = 'demo';
-      await set(`proof:${k}`, demoProof(cid, 3, 'other'));
-    });
-    const day = todayKey(new Date(now - 2 * 864e5));
-    await set(`reaudit:${aKey}:${day}`, { scheduledFor: new Date(now - 2 * 864e5).toISOString(), status: 'closed', outcome: 'passed', checkedAt: new Date(now - 2 * 864e5).toISOString(), resultIssueKey: null });
-    await duePush(day, aKey);
-  }
-
-  // 4: ре-аудит провален
-  {
-    const { aKey } = await patch(4, async (a, k) => {
-      a.status = 'reaudit_failed'; a.verifiedAt = new Date(now - 4 * 864e5).toISOString(); a.verifiedBy = 'demo';
-      await set(`proof:${k}`, demoProof(cid, 4, 'other'));
-    });
-    const day = todayKey(new Date(now - 864e5));
-    await set(`reaudit:${aKey}:${day}`, { scheduledFor: new Date(now - 864e5).toISOString(), status: 'closed', outcome: 'failed', checkedAt: new Date(now - 864e5).toISOString(), resultIssueKey: null });
-    await duePush(day, aKey);
-  }
-
-  // 5: открытый ре-аудит (реальная задача в Jira)
-  {
-    const { a, aKey } = await patch(5, async (a2, k) => {
-      a2.status = 'reaudit_pending'; a2.verifiedAt = new Date(now - 4 * 864e5).toISOString(); a2.verifiedBy = 'demo';
-      await set(`proof:${k}`, demoProof(cid, 5, 'other'));
-    });
-    const issueKey = await createIssue(projectKey, `[Ре-аудит] ${locations[5].name} — кампания «${campaign.name}»`, 'Повторная проверка (демо-данные).', ['wavefront-reaudit', `campaign-${cid}`]);
+    const { a, aKey } = await apply(5, verified('reaudit_pending'));
+    const issueKey = await createIssue(campaign.projectKey, `[${t(campaign.lang, 'j_reaudit')}] ${x.streets[5]} — "${campaign.name}"`, t(campaign.lang, 'j_reaudit_body'), ['wavefront-reaudit', `campaign-${campaignId}`]);
     await linkIssues(issueKey, a.issueKey, 'Relates');
-    const day = todayKey(new Date(now));
-    await set(`reaudit:${aKey}:${day}`, { scheduledFor: new Date(now).toISOString(), status: 'created', outcome: null, resultIssueKey: issueKey });
+    const day = await reauditRecord(aKey, now, { scheduledFor: ago(0), status: 'created', outcome: null, resultIssueKey: issueKey });
     await set(`reauditOpen:${aKey}`, day);
-    await duePush(day, aKey);
   }
-
-  // 6–8: submitted, причина «ЦО: POS» → системный сбой (ОДНА группированная задача)
-  for (const i of [6, 7, 8]) {
-    const { a, aKey } = await patch(i, async (a2) => {
-      a2.status = 'submitted'; a2.causeCode = 'pos_not_updated'; a2.submittedAt = new Date(now - 864e5).toISOString();
-    });
-    const proof = { ...demoProof(cid, i, 'pos_not_updated'), comment: i === 6 ? 'Обновление кассы так и не пришло' : '' };
-    await set(`proof:${aKey}`, proof);
-    await routeCause(campaign, a, proof);
+  const submissions = [
+    [6, 'pos_not_updated', x.pos], [7, 'pos_not_updated', ''], [8, 'pos_not_updated', ''],
+    [9, 'no_materials', x.materials], [10, 'store_overload', x.overload],
+  ];
+  for (const [i, causeCode, comment] of submissions) {
+    const { a, record } = await apply(i, { status: 'submitted', causeCode, submittedAt: ago(1) }, { causeCode, comment });
+    await routeCause(campaign, a, record);
   }
+  await apply(11, { status: 'rejected', submittedAt: ago(2), rejectNote: x.blurry });
 
-  // 9: submitted, «ЦО: нет материалов»
-  {
-    const { a, aKey } = await patch(9, async (a2) => {
-      a2.status = 'submitted'; a2.causeCode = 'no_materials'; a2.submittedAt = new Date(now - 864e5).toISOString();
-    });
-    const proof = { ...demoProof(cid, 9, 'no_materials'), comment: 'Нет сиропов и стаканов' };
-    await set(`proof:${aKey}`, proof);
-    await routeCause(campaign, a, proof);
-  }
-
-  // 10: submitted, причина на точке
-  {
-    const { a, aKey } = await patch(10, async (a2) => {
-      a2.status = 'submitted'; a2.causeCode = 'store_overload'; a2.submittedAt = new Date(now - 864e5).toISOString();
-    });
-    const proof = { ...demoProof(cid, 10, 'store_overload'), comment: 'Не хватает людей в смене' };
-    await set(`proof:${aKey}`, proof);
-    await routeCause(campaign, a, proof);
-  }
-
-  // 11: rejected
-  await patch(11, async (a) => {
-    a.status = 'rejected'; a.submittedAt = new Date(now - 2 * 864e5).toISOString();
-    a.rejectNote = 'Фото нечитаемое — отправьте повторно';
-  });
-
-  return { ok: true, campaignId: cid, note: 'Демонстрационные данные созданы' };
+  await set(`campaign:${campaignId}`, { ...campaign, demoSeeded: true });
+  return { ok: true, campaignId };
 }
 
-/** Убирает демо из индексов (задачи Jira остаются с меткой wavefront — удаляются вручную). */
-export async function resetDemoFlow() {
-  const campaigns = await get('campaigns:index', []);
-  for (const id of campaigns.filter((c) => c.startsWith('c'))) {
-    const camp = await get(`campaign:${id}`);
-    if (camp?.name?.startsWith('ДЕМО:')) {
-      await set('campaigns:index', campaigns.filter((x) => x !== id));
-    }
+export async function seedDemoFlow(projectKey, lang = 'en') {
+  const { campaignId, locationIds } = await startDemo(projectKey, lang);
+  const campaign = await get(`campaign:${campaignId}`);
+  for (let i = 0; i < locationIds.length; i += BATCH_SIZE) {
+    const locations = [];
+    for (const id of locationIds.slice(i, i + BATCH_SIZE)) locations.push(await get(`location:${id}`));
+    const r = await addLocationsBatch(campaign, locations);
+    if (r.failed) throw new Error(r.error);
   }
-  const locs = await get('locations:index', []);
-  await set('locations:index', locs.filter((l) => !l.startsWith('demo_')));
+  return finishDemo(campaignId);
+}
+
+/** Removes demo entries from the app's indexes. Jira issues stay and are deleted manually. */
+export async function resetDemoFlow() {
+  const keep = [];
+  for (const id of await get('campaigns:index', [])) {
+    if (!(await get(`campaign:${id}`))?.demo) keep.push(id);
+  }
+  await set('campaigns:index', keep);
+  await set('locations:index', (await get('locations:index', [])).filter((id) => !id.startsWith('demo_')));
   return { ok: true };
 }

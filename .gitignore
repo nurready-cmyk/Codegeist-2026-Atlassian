@@ -2,4 +2,4 @@ node_modules/
 .env
 *.log
 # генерируется командой `npm run build`
-static/app/bridge.js
+static/app/main.js

@@ -27,11 +27,11 @@ export async function projectAccess(projectKey) {
 }
 
 export async function requireJiraAdmin() {
-  if (!(await isJiraAdmin())) throw new Error('Недостаточно прав: нужен администратор Jira.');
+  if (!(await isJiraAdmin())) throw new Error('Not allowed: Jira administrator rights are required.');
 }
 
 export async function requireProjectAdmin(projectKey) {
   if (!(await projectAccess(projectKey)).canManage) {
-    throw new Error(`Недостаточно прав: нужен администратор проекта ${projectKey || '—'}.`);
+    throw new Error(`Not allowed: project administrator rights on ${projectKey || '—'} are required.`);
   }
 }
