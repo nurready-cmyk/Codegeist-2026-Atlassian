@@ -1,126 +1,148 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Wavefront</title>
 <style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.45 -apple-system,'Segoe UI',Roboto,sans-serif; background:#0d1117; color:#e8eaed; }
-  header { display:flex; gap:10px; align-items:center; padding:14px 22px; border-bottom:1px solid #21262d; position:sticky; top:0; background:#0d1117; z-index:5; }
-  header h1 { font-size:16px; margin:0; font-weight:700; }
-  header h1 span { color:#3ddc97; }
-  select,input,textarea,button { font:inherit; background:#161b22; color:#e8eaed; border:1px solid #30363d; border-radius:8px; padding:8px 10px; }
-  button { background:#3ddc97; color:#06251a; border:none; font-weight:700; cursor:pointer; border-radius:8px; }
-  button.ghost { background:#161b22; color:#c9d1d9; border:1px solid #30363d; }
-  button:hover { filter:brightness(1.1); }
+  :root { color-scheme: dark; --bg:#0d1117; --card:#161b22; --line:#30363d; --soft:#21262d; --text:#e8eaed; --dim:#8b949e; --ok:#3ddc97; --warn:#e8b93e; --bad:#f85149; --info:#58a6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 -apple-system,'Segoe UI',Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:12px 22px; border-bottom:1px solid var(--soft); position:sticky; top:0; background:var(--bg); z-index:5; }
+  header h1 { font-size:16px; margin:0 6px 0 0; } header h1 span { color:var(--ok); }
+  .spacer { flex:1; }
+  select,input,textarea,button { font:inherit; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  button { cursor:pointer; font-weight:600; }
+  button.primary { background:var(--ok); color:#06251a; border-color:var(--ok); font-weight:700; }
+  button.danger { color:#ffaaa5; }
+  button.small { padding:4px 9px; font-size:12px; }
+  button:disabled { opacity:.45; cursor:default; }
   main { padding:22px; max-width:1240px; margin:0 auto; }
-  .hero { display:grid; grid-template-columns:220px 1fr; gap:22px; margin-bottom:20px; }
-  @media (max-width:800px){ .hero{grid-template-columns:1fr} }
-  .ring { background:#161b22; border:1px solid #30363d; border-radius:16px; padding:18px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
-  .ring .lbl { color:#8b949e; font-size:12px; margin-top:8px; text-align:center; }
-  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
-  .kpi { background:#161b22; border:1px solid #30363d; border-radius:14px; padding:14px 16px; }
-  .kpi .n { font-size:30px; font-weight:800; letter-spacing:-0.5px; }
-  .kpi .l { color:#8b949e; font-size:12px; margin-top:2px; }
-  .kpi.warn .n { color:#e8b93e; } .kpi.bad .n { color:#f85149; } .kpi.good .n { color:#3ddc97; }
-  .card { background:#161b22; border:1px solid #30363d; border-radius:14px; padding:18px; margin-bottom:16px; }
-  .card h3 { margin:0 0 12px; font-size:14px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill,26px); gap:7px; }
-  .sq { width:26px; height:26px; border-radius:7px; background:#30363d; transition:transform .1s; }
-  .sq:hover { transform:scale(1.25); }
-  .sq.assigned{background:#30363d}.sq.submitted{background:#e8b93e}.sq.verified{background:#3ddc97}
-  .sq.rejected{background:#f85149}.sq.reaudit_pending{background:#58a6ff}.sq.reaudit_passed{background:#2ea043}.sq.reaudit_failed{background:#f85149;outline:2px solid #ff9290}
-  .legend { display:flex; gap:14px; flex-wrap:wrap; margin-top:10px; color:#8b949e; font-size:12px; }
-  .legend i { display:inline-block; width:12px; height:12px; border-radius:4px; margin-right:5px; vertical-align:-2px; }
-  .row { display:grid; grid-template-columns:1.15fr 1fr; gap:16px; align-items:start; }
-  @media (max-width:950px){ .row{grid-template-columns:1fr} }
-  .qitem { display:flex; justify-content:space-between; gap:10px; padding:10px 0; border-bottom:1px solid #21262d; font-size:13px; }
-  .qitem:last-child{border-bottom:none}
-  .tag { padding:2px 8px; border-radius:20px; font-size:11px; font-weight:700; white-space:nowrap; }
-  .tag.hq{background:#3d2f5b;color:#d0bfff}.tag.store{background:#12324a;color:#8ec9ff}
-  .money{color:#e8b93e;font-weight:700;white-space:nowrap;text-align:right}
-  .bar { height:4px; background:#21262d; border-radius:2px; margin-top:6px; overflow:hidden; }
-  .bar i { display:block; height:100%; background:#e8b93e; border-radius:2px; }
-  .disc{color:#8b949e;font-size:11px;margin-top:10px;line-height:1.5}
-  .sys{background:#171a2b;border:1px solid #3d2f5b;border-left:4px solid #d0bfff}
-  .sys .big { font-size:22px; font-weight:800; color:#d0bfff; }
-  a{color:#58a6ff}
-  .links{font-size:12px;word-break:break-all;color:#8b949e;max-height:180px;overflow:auto}
-  .empty { text-align:center; color:#8b949e; padding:60px 20px; }
-  .ok { background:#0f2b21; border:1px solid #3ddc97; color:#baf5dd; border-radius:12px; padding:12px; margin-top:10px; font-size:13px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:16px; }
+  .card h3 { margin:0 0 4px; font-size:14px; }
+  .dim { color:var(--dim); font-size:12px; }
+  #msg { border:1px solid var(--info); border-radius:10px; padding:10px 14px; margin-bottom:14px; }
+  #msg.error { border-color:var(--bad); }
+  .hero { display:grid; grid-template-columns:230px 1fr; gap:16px; margin-bottom:16px; }
+  .ring { display:flex; flex-direction:column; align-items:center; justify-content:center; margin:0; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:12px; }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+  .kpi .n { font-size:30px; font-weight:800; } .kpi .l { color:var(--dim); font-size:12px; }
+  .kpi.warn .n { color:var(--warn); } .kpi.bad .n { color:var(--bad); } .kpi.good .n { color:var(--ok); }
+  .grid { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .sq { width:24px; height:24px; border-radius:6px; background:var(--line); }
+  .sq.submitted,.sw.submitted{background:var(--warn)} .sq.verified,.sw.verified{background:var(--ok)}
+  .sq.rejected,.sw.rejected{background:#c65d57} .sq.reaudit_pending,.sw.reaudit_pending{background:var(--info)}
+  .sq.reaudit_passed,.sw.reaudit_passed{background:#2ea043} .sq.reaudit_failed,.sw.reaudit_failed{background:var(--bad); outline:2px solid #ff9290} .sw.assigned{background:var(--line)}
+  .legend { display:flex; flex-wrap:wrap; gap:14px; margin-top:12px; color:var(--dim); font-size:12px; }
+  .sw { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  .row { display:grid; grid-template-columns:1.2fr 1fr; gap:16px; align-items:start; }
+  .item { display:flex; justify-content:space-between; gap:10px; padding:10px 0; border-bottom:1px solid var(--soft); }
+  .item:last-child { border-bottom:none; }
+  .tag { font-size:11px; border-radius:20px; padding:2px 8px; border:1px solid var(--line); white-space:nowrap; }
+  .tag.hq { color:#ffaaa5; border-color:#6e3633; } .tag.store { color:#f2d27c; border-color:#6b5a2a; }
+  .bar { height:5px; background:var(--soft); border-radius:3px; margin-top:6px; } .bar i { display:block; height:100%; background:var(--bad); border-radius:3px; }
+  .proofs { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; margin-top:12px; }
+  .proof { border:1px solid var(--line); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; }
+  .proof .photo { height:190px; background:#0a0e13; display:flex; align-items:center; justify-content:center; text-align:center; padding:0 12px; }
+  .proof .photo img { max-width:100%; max-height:190px; cursor:zoom-in; }
+  .proof .body { padding:12px; display:flex; flex-direction:column; gap:6px; flex:1; }
+  .check { font-size:13px; } .check.no { color:#ffaaa5; }
+  .dup { border:1px solid var(--warn); color:var(--warn); border-radius:8px; padding:6px 9px; font-size:12px; }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:auto; padding-top:6px; }
+  .reason { width:100%; }
+  #zoom { position:fixed; inset:0; background:rgba(0,0,0,.88); display:none; align-items:center; justify-content:center; z-index:20; cursor:zoom-out; }
+  #zoom img { max-width:94vw; max-height:94vh; }
+  table { width:100%; border-collapse:collapse; font-size:13px; } td { padding:8px 6px; border-bottom:1px solid var(--soft); vertical-align:middle; }
+  td input { width:100%; font-size:12px; padding:4px 8px; }
+  .form { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin-top:10px; }
+  .form label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--dim); }
+  textarea { width:100%; min-height:90px; }
+  .picks { display:flex; flex-wrap:wrap; gap:4px 14px; max-height:140px; overflow:auto; margin:8px 0; }
+  .empty { text-align:center; padding:44px 20px; }
+  .empty h2 { margin:0 0 8px; } .empty p { color:var(--dim); max-width:560px; margin:0 auto 18px; }
+  [hidden] { display:none !important; }
+  @media (max-width:950px) { .row, .hero { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>Wavefront<span> · </span>контроль внедрения</h1>
-  <select id="campaignSelect"></select>
-  <button class="ghost" id="btnReaudit">Ре-аудит сейчас</button>
-  <button class="ghost" id="btnSetup">Настройка</button>
+  <h1>Wave<span>front</span></h1>
+  <select id="campaignSelect" aria-label="campaign"></select>
+  <span class="spacer"></span>
+  <button id="btnReaudit" data-i="u_run_reaudit"></button>
+  <button id="btnSetup" data-i="u_setup"></button>
+  <select id="langSelect" aria-label="language"><option value="en">EN</option><option value="ru">RU</option></select>
 </header>
 <main>
-  <div id="setup" class="card" style="display:none">
-    <h3>Настройка</h3>
-    <p class="disc">1) URL webtrigger (<code>forge webtrigger</code>): <input id="wtUrl" style="width:55%" placeholder="https://.../forge/webtrigger/proof"/> <button class="ghost" id="saveWt">Сохранить</button></p>
-    <p class="disc">2) Импорт точек (строка = название;регион;контакт):</p>
-    <textarea id="csv" rows="3" style="width:100%"></textarea>
-    <button class="ghost" id="importBtn">Импортировать</button>
-    <h3 style="margin-top:16px">Новая кампания</h3>
-    <input id="cName" placeholder="Название (напр. «Новое зимнее меню»)" style="width:100%;margin-bottom:6px"/>
-    <input id="cDeadline" type="date" /> <input id="cProject" placeholder="Проект (WF)" style="width:120px"/>
-    <input id="cLow" type="number" placeholder="Эффект от ₸/д" style="width:140px"/> <input id="cHigh" type="number" placeholder="до" style="width:90px"/>
-    <textarea id="cReqs" rows="3" style="width:100%;margin-top:6px" placeholder="Требования, каждое с новой строки"></textarea>
-    <div id="locPick" class="disc" style="margin:8px 0"></div>
-    <button id="createBtn">Создать кампанию</button>
-    <h3 style="margin-top:16px">Демо</h3>
-    <button class="ghost" id="demoBtn">Загрузить демо-данные (12 точек)</button>
-    <button class="ghost" id="resetDemoBtn">Убрать демо</button>
-    <div id="setupMsg" class="disc"></div>
-  </div>
+  <div id="msg" role="status" hidden></div>
 
-  <div id="dash" style="display:none">
+  <section id="empty" class="card empty" hidden>
+    <h2 data-i="u_empty_title"></h2>
+    <p data-i="u_empty_text"></p>
+    <input id="demoKeyEmpty" placeholder="WF" size="8" aria-label="Jira project key" />
+    <button class="primary" data-act="demo" data-key="demoKeyEmpty" data-i="u_load_demo"></button>
+    <button data-act="setup" data-i="u_own_campaign"></button>
+  </section>
+
+  <section id="setup" class="card" hidden>
+    <h3 data-i="u_step_locations"></h3>
+    <div class="dim" data-i="u_csv_hint"></div>
+    <textarea id="csv" placeholder="Abay 12; Almaty; +7 701 000 00 00"></textarea>
+    <button id="importBtn" data-i="u_import"></button>
+
+    <h3 style="margin-top:20px" data-i="u_step_campaign"></h3>
+    <div class="form">
+      <label><span data-i="u_name"></span><input id="cName" /></label>
+      <label><span data-i="u_deadline"></span><input id="cDeadline" type="date" /></label>
+      <label><span data-i="u_project"></span><input id="cProject" placeholder="WF" /></label>
+      <label><span data-i="u_source"></span><input id="cSource" placeholder="WF-1" /></label>
+      <label><span data-i="u_currency"></span><select id="cCurrency"></select></label>
+      <label><span data-i="u_low"></span><input id="cLow" type="number" min="0" /></label>
+      <label><span data-i="u_high"></span><input id="cHigh" type="number" min="0" /></label>
+    </div>
+    <div class="dim" style="margin-top:10px" data-i="u_reqs"></div>
+    <textarea id="cReqs"></textarea>
+    <div class="dim" data-i="u_pick_locations"></div>
+    <div id="locPick" class="picks"></div>
+    <button class="primary" id="createBtn" data-i="u_create"></button>
+
+    <h3 style="margin-top:20px" data-i="u_demo_title"></h3>
+    <input id="demoKey" placeholder="WF" size="8" aria-label="Jira project key" />
+    <button data-act="demo" data-key="demoKey" id="demoBtn" data-i="u_load_demo"></button>
+    <button id="resetDemoBtn" data-i="u_reset_demo"></button>
+  </section>
+
+  <section id="dash" hidden>
+    <div id="sourceLine" class="card" hidden></div>
     <div class="hero">
-      <div class="ring">
-        <svg width="140" height="140" viewBox="0 0 120 120">
-          <circle cx="60" cy="60" r="52" fill="none" stroke="#21262d" stroke-width="11"/>
-          <circle id="verRing" cx="60" cy="60" r="52" fill="none" stroke="#3ddc97" stroke-width="11"
-                  stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="0 327"/>
-          <text id="verText" x="60" y="66" text-anchor="middle" fill="#e8eaed" font-size="24" font-weight="800">—</text>
+      <div class="card ring">
+        <svg width="130" height="130" viewBox="0 0 120 120" role="img">
+          <circle cx="60" cy="60" r="52" fill="none" stroke="#21262d" stroke-width="11" />
+          <circle id="verRing" cx="60" cy="60" r="52" fill="none" stroke="#3ddc97" stroke-width="11" stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="0 327" />
+          <text id="verText" x="60" y="68" text-anchor="middle" fill="#e8eaed" font-size="26" font-weight="800">0%</text>
         </svg>
-        <div class="lbl">Verified Execution Rate<br/>подтверждено проверяющим</div>
+        <div class="dim" style="text-align:center" data-i="u_ver"></div>
       </div>
       <div class="kpis" id="kpis"></div>
     </div>
-
-    <div class="card">
-      <h3>Сеть точек</h3>
-      <div class="grid" id="grid"></div>
-      <div class="legend">
-        <span><i style="background:#3ddc97"></i>проверено</span>
-        <span><i style="background:#e8b93e"></i>на проверке</span>
-        <span><i style="background:#30363d"></i>молчит</span>
-        <span><i style="background:#58a6ff"></i>ре-аудит</span>
-        <span><i style="background:#f85149"></i>отклонено/срыв</span>
-      </div>
-    </div>
-
+    <div class="card"><h3 data-i="u_network"></h3><div class="grid" id="grid"></div><div class="legend" id="legend"></div></div>
+    <div class="card"><h3 data-i="u_review"></h3><div class="dim" data-i="u_review_hint"></div><div class="proofs" id="verify"></div></div>
+    <div class="card"><h3 data-i="u_waiting"></h3><div id="waiting"></div></div>
     <div class="row">
       <div>
-        <div class="card sys"><h3>Системные сбои головного офиса</h3><div id="sysList"></div></div>
-        <div class="card"><h3>Что чинить первым <span class="disc">очередь по расчётной экспозиции</span></h3><div id="queue"></div><div class="disc" id="expDisc"></div></div>
+        <div class="card"><h3 data-i="u_systemic"></h3><div id="sysList"></div></div>
+        <div class="card"><h3 data-i="u_queue"></h3><div class="dim" data-i="u_exposure_note"></div><div id="queue"></div></div>
       </div>
       <div>
-        <div class="card"><h3>Достоверность «выполнено» <span class="disc">выборочный ре-аудит</span></h3><div id="trust"></div></div>
-        <div class="card"><h3>Проверка доказательств</h3><div id="verify"></div></div>
-        <div class="card"><h3>Ре-аудит: ожидают результата</h3><div id="reaudit"></div></div>
-        <div class="card"><h3>Ссылки для точек <span class="disc">отправить в WhatsApp</span></h3><div id="links" class="links"></div></div>
+        <div class="card"><h3 data-i="u_reaudits"></h3><div id="reaudit"></div></div>
+        <div class="card"><h3 data-i="u_trust"></h3><div id="trust"></div></div>
       </div>
     </div>
-  </div>
-  <div id="empty" class="empty">Создайте кампанию в разделе «Настройка»<br/>или загрузите демо-данные — одна кнопка.</div>
+    <div class="card"><h3 data-i="u_links"></h3><div class="dim" data-i="u_links_hint"></div><table><tbody id="links"></tbody></table></div>
+  </section>
 </main>
-<script src="./bridge.js"></script>
+<div id="zoom"><img alt="" /></div>
 <script src="./main.js"></script>
 </body>
 </html>

@@ -1,0 +1,321 @@
+import { jira } from './helpers.mjs';
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert';
+
+const { handler: resolver } = await import('../src/resolver.js');
+const { handler: webtrigger } = await import('../src/webtrigger.js');
+const { get, set, assignKey } = await import('../src/store.js');
+const { createCampaignFlow } = await import('../src/campaign.js');
+
+const invoke = (functionKey, payload) =>
+  resolver({ call: { functionKey, payload }, context: {} }, { principal: { accountId: 'user-1' } });
+
+const ADMIN = ['ADMINISTER', 'ADMINISTER_PROJECTS', 'BROWSE_PROJECTS'];
+const PROJECT_ADMIN = ['ADMINISTER_PROJECTS', 'BROWSE_PROJECTS'];
+const VIEWER = ['BROWSE_PROJECTS'];
+
+const JPEG = Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 1, 2]).toString('base64');
+let n = 0;
+
+/** Кампания с одной точкой; возвращает ключи для проверок. */
+async function campaignWithPoint() {
+  const location = { id: `loc_${++n}`, name: `Точка ${n}`, region: '', contact: '+7 700' };
+  await set(`location:${location.id}`, location);
+  await set('locations:index', [location.id]);
+  const campaign = await createCampaignFlow({ name: 'Меню', deadline: '2026-12-01', upliftLow: 1, upliftHigh: 2, requirements: [{ label: 'a' }], projectKey: 'WF', locations: [location] });
+  await set('campaigns:index', [campaign.id]);
+  const aKey = assignKey(campaign.id, location.id);
+  const token = await get(`tokenByAssign:${aKey}`);
+  return { campaign, aKey, token };
+}
+
+const post = (token, causeCode = '') => webtrigger({
+  method: 'POST',
+  queryParameters: { token: [token] },
+  body: JSON.stringify({ submissionId: `s-${++n}`, causeCode, photoBase64: JPEG, results: [] }),
+});
+
+beforeEach(() => { jira.granted = ADMIN; jira.calls.length = 0; });
+
+test('webtrigger: контракт Forge — method, массивы в query и headers', async () => {
+  const { aKey, token } = await campaignWithPoint();
+  const page = await webtrigger({ method: 'GET', queryParameters: { token: [token] } });
+  assert.equal(page.statusCode, 200);
+  assert.deepEqual(page.headers['Content-Type'], ['text/html; charset=utf-8']);
+  const sent = await post(token);
+  assert.equal(sent.statusCode, 200);
+  assert.equal(JSON.parse(sent.body).ok, true);
+  assert.equal((await get(aKey)).status, 'submitted');
+});
+
+test('всё внедрено: причины нет, задача ЦО не создаётся', async () => {
+  const { campaign, aKey, token } = await campaignWithPoint();
+  assert.equal(JSON.parse((await post(token)).body).routed, null);
+  assert.equal((await get(aKey)).causeCode, null);
+  assert.equal(await get(`hqtask:${campaign.id}:pos_not_updated`), undefined);
+});
+
+test('ре-аудит провален: точка отправляет заново, даже если ссылка истекла', async () => {
+  const { aKey, token } = await campaignWithPoint();
+  await post(token);
+  const random = Math.random;
+  Math.random = () => 0; // точка точно попадает в выборку
+  try { await invoke('verifyProof', { aKey, decision: 'accept' }); } finally { Math.random = random; }
+
+  // «прошла неделя»: переносим запланированную проверку на сегодня
+  const today = new Date().toISOString().slice(0, 10);
+  const later = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  await set(`reaudit:${aKey}:${today}`, await get(`reaudit:${aKey}:${later}`));
+  await set(`reaudit:due:${today}`, [aKey]);
+  await invoke('runReauditNow', {});
+  assert.equal((await get(aKey)).status, 'reaudit_pending');
+  assert.equal((await post(token)).statusCode, 409);
+
+  await set(`token:${token}`, { ...(await get(`token:${token}`)), expiresAt: '2020-01-01T00:00:00Z' });
+  await invoke('closeReauditAction', { aKey, outcome: 'failed', note: 'меню снято' });
+  assert.equal((await get(aKey)).status, 'reaudit_failed');
+
+  const page = await webtrigger({ method: 'GET', queryParameters: { token: [token] } });
+  assert.equal(page.statusCode, 200);
+  assert.match(page.body, /Send proof/);
+  assert.equal((await post(token)).statusCode, 200);
+  assert.equal((await get(aKey)).status, 'submitted');
+  await invoke('verifyProof', { aKey, decision: 'accept' });
+  assert.equal((await get(aKey)).status, 'verified');
+});
+
+test('без прав: каждое изменяющее действие отклоняется и ничего не пишет в Jira', async () => {
+  const { campaign, aKey, token } = await campaignWithPoint();
+  await post(token);
+  jira.granted = VIEWER;
+  jira.calls.length = 0;
+  const actions = {
+    importLocations: { csv: 'X' },
+    createCampaign: { name: 'x', deadline: '2026-12-01', projectKey: 'WF' },
+    addCampaignLocations: { campaignId: campaign.id, locationIds: [] },
+    verifyProof: { aKey, decision: 'accept' },
+    revokeLink: { aKey },
+    reissueLink: { aKey },
+    runReauditNow: {},
+    closeReauditAction: { aKey, outcome: 'passed' },
+    startDemo: { projectKey: 'WF' },
+    finishDemo: { campaignId: campaign.id },
+    resetDemo: {},
+  };
+  for (const [name, payload] of Object.entries(actions)) {
+    await assert.rejects(invoke(name, payload), /Not allowed/, name);
+  }
+  assert.equal((await get(aKey)).status, 'submitted');
+  assert.deepEqual(await get('campaigns:index'), [campaign.id]);
+  // единственные обращения к Jira — вопрос о правах от имени пользователя
+  assert.ok(jira.calls.every((c) => c.as === 'user' && c.path.startsWith('/rest/api/3/mypermissions')), JSON.stringify(jira.calls));
+});
+
+test('администратор проекта: проверяет свою кампанию, но не настройки сайта', async () => {
+  const { aKey, token } = await campaignWithPoint();
+  await post(token);
+  jira.granted = PROJECT_ADMIN;
+  await invoke('verifyProof', { aKey, decision: 'accept' });
+  assert.equal((await get(aKey)).status, 'verified');
+  await assert.rejects(invoke('resetDemo', {}), /Jira administrator/);
+});
+
+test('чтение: ссылки точек только администратору, без доступа к проекту — ничего', async () => {
+  const { campaign } = await campaignWithPoint();
+  const admin = await invoke('getDashboard', { campaignId: campaign.id }); // без какой-либо настройки URL
+  assert.ok(admin.canManage);
+  assert.match(admin.points[0].proofUrl, /^https:\/\/wt\.example\/proof\?token=[0-9a-f]{40}$/);
+
+  jira.granted = VIEWER;
+  jira.calls.length = 0;
+  const viewer = await invoke('getDashboard', { campaignId: campaign.id });
+  assert.ok(!jira.calls.some((c) => c.path === '/graphql'));
+  assert.equal(viewer.canManage, false);
+  assert.equal(viewer.points[0].proofUrl, undefined);
+  const boot = await invoke('getBootstrap', {});
+  assert.ok(boot.locations.every((l) => !('contact' in l)));
+  assert.ok(viewer.points.every((p) => !('waNumber' in p) && !('linkState' in p)));
+
+  jira.granted = [];
+  await assert.rejects(invoke('getDashboard', { campaignId: campaign.id }), /Not allowed/);
+  assert.deepEqual((await invoke('getBootstrap', {})).campaigns, []);
+});
+
+test('чужой ключ или неизвестное решение не принимаются', async () => {
+  const { campaign, aKey, token } = await campaignWithPoint();
+  await post(token);
+  await assert.rejects(invoke('verifyProof', { aKey: `campaign:${campaign.id}`, decision: 'accept' }), /Assignment not found/);
+  await assert.rejects(invoke('verifyProof', { aKey, decision: 'whatever' }), /unknown decision/);
+  assert.equal((await get(aKey)).status, 'submitted');
+});
+
+test('адрес формы недоступен: дашборд открывается и объясняет, почему нет ссылок', async () => {
+  const { campaign } = await campaignWithPoint();
+  jira.webTriggerDown = true;
+  try {
+    const d = await invoke('getDashboard', { campaignId: campaign.id });
+    assert.equal(d.points[0].proofUrl, undefined);
+    assert.equal(d.linkError, true);
+  } finally {
+    jira.webTriggerDown = false;
+  }
+});
+
+test('large network: 45 locations in batches; a failed one is retried without duplicates', async () => {
+  const csv = Array.from({ length: 45 }, (_, i) => `Net ${i};City;+7 701 000 00 ${String(i).padStart(2, '0')}`).join('\n');
+  const imported = await invoke('importLocations', { csv });
+  const ids = imported.items.map((l) => l.id);
+  assert.equal(ids.length, 45);
+  const { campaignId } = await invoke('createCampaign', { name: 'Big', deadline: '2026-12-01', projectKey: 'WF', upliftLow: 1, upliftHigh: 2, currency: 'EUR', lang: 'ru', requirementsText: 'a\nb' });
+  const { batchSize } = await invoke('getBootstrap', {});
+
+  jira.failIssueFor = 'Net 7';
+  const results = [];
+  try {
+    for (let i = 0; i < ids.length; i += batchSize) results.push(await invoke('addCampaignLocations', { campaignId, locationIds: ids.slice(i, i + batchSize) }));
+  } finally { jira.failIssueFor = null; }
+  assert.equal(results.reduce((n, r) => n + r.added, 0), 44);
+  assert.equal(results.reduce((n, r) => n + r.failed, 0), 1);
+
+  const created = () => jira.calls.filter((c) => c.method === 'POST' && c.path === '/rest/api/3/issue').length;
+  const before = created();
+  assert.deepEqual(await invoke('addCampaignLocations', { campaignId, locationIds: ids.slice(0, batchSize) }), { added: 1, failed: 0, error: '' });
+  assert.equal(created() - before, 1);
+
+  const d = await invoke('getDashboard', { campaignId });
+  assert.equal(d.kpi.total, 45);
+  assert.equal(d.campaign.currency, 'EUR');
+  assert.equal(d.points.find((p) => p.location === 'Net 3').waNumber, '77010000003');
+});
+
+test('review: the reviewer gets the photo and the real checklist; client labels are ignored', async () => {
+  const { aKey, token } = await campaignWithPoint();
+  await webtrigger({ method: 'POST', queryParameters: { token: [token] }, body: JSON.stringify({ submissionId: `s-${++n}`, photoBase64: JPEG, causeCode: 'no_materials', comment: 'no cups', results: [{ label: '<b>forged</b>', done: false }, { label: 'extra', done: true }] }) });
+  const e = await invoke('getEvidence', { aKey });
+  assert.equal(e.photo, `data:image/jpeg;base64,${JPEG}`);
+  assert.deepEqual(e.results, [{ label: 'a', done: false }]);
+  assert.equal(e.comment, 'no cups');
+  jira.granted = [];
+  await assert.rejects(invoke('getEvidence', { aKey }), /Not allowed/);
+});
+
+test('links: revoke closes the form, a new link opens it, the old one stays closed', async () => {
+  const { aKey, token } = await campaignWithPoint();
+  const open = (tk) => webtrigger({ method: 'GET', queryParameters: { token: [tk] } });
+  await invoke('revokeLink', { aKey });
+  assert.equal((await open(token)).statusCode, 403);
+  assert.equal((await post(token)).statusCode, 403);
+  await invoke('reissueLink', { aKey });
+  const fresh = await get(`tokenByAssign:${aKey}`);
+  assert.notEqual(fresh, token);
+  assert.equal((await open(fresh)).statusCode, 200);
+  assert.equal((await open(token)).statusCode, 403);
+});
+
+test('proof page: campaign language, ?lang override, markup in names stays text', async () => {
+  const { campaign, token } = await campaignWithPoint();
+  await set(`campaign:${campaign.id}`, { ...campaign, name: '<img src=x onerror=alert(1)>', requirements: [{ label: '</script><script>alert(2)</script>' }] });
+  const page = async (lang) => (await webtrigger({ method: 'GET', queryParameters: { token: [token], ...(lang ? { lang: [lang] } : {}) } })).body;
+  const en = await page();
+  assert.match(en, /Send proof/);
+  assert.match(await page('ru'), /Отправить подтверждение/);
+  assert.ok(!en.includes('<img src=x') && !en.includes('</script><script>alert(2)'));
+  const script = en.slice(en.indexOf('<script>') + 8, en.lastIndexOf('</script>'));
+  new Function(script); // the inline script must at least parse
+});
+
+test('rovo: numbers match the dashboard, nothing secret, nothing without access', async () => {
+  const { listCampaigns, campaignDetail } = await import('../src/rovo.js');
+  const { seedDemoFlow } = await import('../src/demo.js');
+  await set('campaigns:index', []);
+  const { campaignId } = await seedDemoFlow('WF');
+  const detail = await campaignDetail({});
+  const d = await invoke('getDashboard', { campaignId });
+  assert.equal(detail.verifiedExecutionRate, d.kpi.ver);
+  assert.deepEqual(detail.spotReaudit.sample, d.trust.sample);
+  assert.equal(d.trust.sample, 2);
+  assert.doesNotMatch(JSON.stringify(detail), /token|proofUrl|contact|waNumber/i);
+  assert.match((await invoke('getEvidence', { aKey: d.points.find((p) => p.status === 'submitted').aKey })).photo, /^data:image\/jpeg;base64,/);
+  jira.granted = [];
+  assert.deepEqual((await listCampaigns()).campaigns, []);
+});
+
+test('a location sees why its proof was sent back', async () => {
+  const { aKey, token } = await campaignWithPoint();
+  const open = async () => (await webtrigger({ method: 'GET', queryParameters: { token: [token], lang: ['en'] } })).body;
+  assert.ok(!(await open()).includes('sent this back'));
+  const assignment = await get(aKey);
+  await set(aKey, { ...assignment, status: 'rejected', rejectNote: 'Show the <register>' });
+  const page = await open();
+  assert.ok(page.includes('sent this back'));
+  assert.ok(page.includes('Show the &lt;register&gt;'));
+});
+
+test('a reused photo is flagged for the reviewer, and never blocks the proof', async () => {
+  const { similarPrints, matchPhoto } = await import('../src/photoMatch.js');
+  const print = 'f0'.repeat(32);
+  const near = 'f1' + 'f0'.repeat(31);
+  assert.ok(similarPrints(print, near));
+  assert.ok(!similarPrints(print, '0f'.repeat(32)));
+
+  await set('photos:DUP', []);
+  const bytes = (n) => Buffer.from([0xff, 0xd8, 0xff, n]);
+  assert.equal(await matchPhoto('DUP', { bytes: bytes(1), fingerprint: print, aKey: 'a' }), null);
+  assert.equal((await matchPhoto('DUP', { bytes: bytes(1), fingerprint: '', aKey: 'b' })).exact, true);
+  const similar = await matchPhoto('DUP', { bytes: bytes(2), fingerprint: near, aKey: 'c' });
+  assert.deepEqual([similar.aKey, similar.exact], ['a', false]);
+  assert.equal(await matchPhoto('DUP', { bytes: bytes(3), fingerprint: '0'.repeat(64), aKey: 'd' }), null); // flat picture
+  assert.equal(await matchPhoto('DUP', { bytes: bytes(4), fingerprint: 'nonsense', aKey: 'e' }), null);
+});
+
+const onIssue = (key, functionKey, payload = {}) =>
+  resolver({ call: { functionKey, payload }, context: { extension: { issue: { key } } } }, { principal: { accountId: 'user-1' } });
+
+test('issue panel: attach, see how far the change got, rights enforced, issue taken from Forge context', async () => {
+  const { campaign, aKey, token } = await campaignWithPoint();
+  const before = await onIssue('REL-1', 'getRollout', { issueKey: 'OTHER-9' });
+  assert.deepEqual([before.issueKey, before.linked.length, before.attachable.length], ['REL-1', 0, 1]);
+
+  jira.granted = VIEWER;
+  assert.deepEqual((await onIssue('REL-1', 'getRollout')).attachable, []);
+  await assert.rejects(onIssue('REL-1', 'attachRollout', { campaignId: campaign.id }), /Not allowed/);
+
+  jira.granted = ADMIN;
+  await onIssue('REL-1', 'attachRollout', { campaignId: campaign.id });
+  await assert.rejects(onIssue('REL-2', 'attachRollout', { campaignId: campaign.id }), /already attached/);
+  await post(token);
+  await invoke('verifyProof', { aKey, decision: 'accept' });
+  const [rollout] = (await onIssue('REL-1', 'getRollout')).linked;
+  assert.deepEqual([rollout.ver, rollout.counts.verified, rollout.counts.total, rollout.canDetach], [100, 1, 1, true]);
+
+  await assert.rejects(onIssue('REL-2', 'detachRollout', { campaignId: campaign.id }), /not attached/);
+  await onIssue('REL-1', 'detachRollout', { campaignId: campaign.id });
+  assert.equal((await onIssue('REL-1', 'getRollout')).linked.length, 0);
+
+  jira.granted = [];
+  const hidden = await onIssue(campaign.epicKey, 'getRollout');
+  assert.deepEqual([hidden.linked, hidden.attachable], [[], []]);
+});
+
+test('reminder is recorded only while the location owes a proof, by a project admin', async () => {
+  const { aKey, token } = await campaignWithPoint();
+  jira.granted = VIEWER;
+  await assert.rejects(invoke('markReminded', { aKey }), /Not allowed/);
+  jira.granted = PROJECT_ADMIN;
+  await invoke('markReminded', { aKey });
+  assert.ok((await get(aKey)).remindedAt);
+  await post(token);
+  await assert.rejects(invoke('markReminded', { aKey }), /Nothing is expected/);
+});
+
+test('the same photo sent by two locations reaches the reviewer as a warning', async () => {
+  await set('photos:WF', []);
+  const first = await campaignWithPoint();
+  await post(first.token);
+  const second = await campaignWithPoint();
+  await set('campaigns:index', [first.campaign.id, second.campaign.id]);
+  assert.equal((await post(second.token)).statusCode, 200);
+  const evidence = await invoke('getEvidence', { aKey: second.aKey });
+  assert.deepEqual([evidence.duplicateOf.exact, evidence.duplicateOf.sameLocation], [true, false]);
+  assert.match(evidence.duplicateOf.location, /^Точка /);
+});

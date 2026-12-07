@@ -1,0 +1,52 @@
+/** Поддельная платформа Forge для тестов: KVS в памяти и Jira REST. */
+const store = new Map();
+globalThis.__WF_TEST_KVS__ = {
+  get: async (k) => structuredClone(store.get(k)),
+  set: async (k, v) => { store.set(k, structuredClone(v)); },
+  delete: async (k) => { store.delete(k); },
+};
+
+export const jira = {
+  granted: [],      // права «текущего пользователя»: ADMINISTER, ADMINISTER_PROJECTS, BROWSE_PROJECTS
+  calls: [],        // { as: "user" | "app", method, path }
+  issues: 0,
+  webTriggerDown: false,
+  webTriggerUrl: 'https://wt.example/proof',
+  attachments: new Map(), // id -> bytes
+  failIssueFor: null,     // substring of a summary whose creation must fail
+};
+
+const reply = (status, body) => new Response(body === null ? null : JSON.stringify(body), { status });
+
+globalThis.__forge_fetch__ = async (info, path, init = {}) => {
+  const method = init.method || 'GET';
+  jira.calls.push({ as: info.provider, method, path });
+  if (path.startsWith('/rest/api/3/mypermissions')) {
+    const permissions = {};
+    for (const key of jira.granted) permissions[key] = { havePermission: true };
+    return reply(200, { permissions });
+  }
+  if (path === '/graphql') { // webTrigger.getUrl
+    return jira.webTriggerDown ? reply(500, {}) : reply(200, { data: { createWebTriggerUrl: { url: jira.webTriggerUrl } } });
+  }
+  const content = path.match(/^\/rest\/api\/3\/attachment\/content\/([^?]+)/);
+  if (content) {
+    const bytes = jira.attachments.get(content[1]);
+    return bytes ? new Response(bytes, { status: 200 }) : reply(404, {});
+  }
+  if (path.endsWith('/attachments')) {
+    const id = `att-${jira.attachments.size + 1}`;
+    jira.attachments.set(id, Buffer.from(await init.body.get('file').arrayBuffer()));
+    return reply(200, [{ id }]);
+  }
+  if (path === '/rest/api/3/issue' && jira.failIssueFor && JSON.parse(init.body).fields.summary.includes(jira.failIssueFor)) {
+    return reply(429, { errorMessages: ['rate limited'] });
+  }
+  if (path === '/rest/api/3/issue') return reply(201, { key: `WF-${++jira.issues}` });
+  return reply(201, {});
+};
+
+globalThis.__forge_runtime__ = {
+  metrics: { counter: () => ({ incr() {} }), timing: () => ({ measure: () => ({ stop() {} }) }) },
+  appContext: {},
+};

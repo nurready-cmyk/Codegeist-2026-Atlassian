@@ -1,0 +1,297 @@
+/** Dashboard source. `npm run build` bundles it into static/app/main.js. */
+import { invoke, router } from '@forge/bridge';
+import { t, causeLabel, money, CURRENCIES, pickLang } from '../src/i18n.js';
+import { UI } from './strings.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LANG_KEY = 'wavefront.lang';
+const readLang = () => { try { return localStorage.getItem(LANG_KEY); } catch { return null; } };
+let lang = pickLang(readLang());
+const u = (k) => UI[lang][k] ?? UI.en[k] ?? k;
+
+let boot = null;
+let dash = null;
+let pending = null; // { campaignId, ids } of a campaign whose locations are not all added yet
+
+const say = (text, isError = false) => {
+  $('msg').textContent = text;
+  $('msg').className = isError ? 'error' : '';
+  $('msg').hidden = !text;
+};
+/** One action at a time per button; errors are shown on the page (alert() is blocked in the Forge sandbox). */
+async function act(button, fn) {
+  if (button) button.disabled = true;
+  say('');
+  try { await fn(); } catch (e) { say(`${u('u_error')}: ${e.message}`, true); } finally { if (button) button.disabled = false; }
+}
+
+function applyStrings() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i]').forEach((el) => { el.textContent = u(el.dataset.i); });
+  $('createBtn').textContent = pending ? u('u_retry_add') : u('u_create');
+}
+
+async function load(selectId) {
+  boot = await invoke('getBootstrap');
+  const sel = $('campaignSelect');
+  const current = selectId || sel.value;
+  sel.innerHTML = boot.campaigns.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  if (boot.campaigns.some((c) => c.id === current)) sel.value = current;
+  else if (boot.campaigns.length) sel.value = boot.campaigns.at(-1).id;
+  sel.hidden = !boot.campaigns.length;
+  $('empty').hidden = boot.campaigns.length > 0;
+  $('dash').hidden = !boot.campaigns.length;
+  for (const id of ['btnReaudit', 'importBtn', 'demoBtn', 'resetDemoBtn']) $(id).disabled = !boot.isAdmin;
+  renderPicks();
+  if (boot.campaigns.length) await loadDash();
+}
+
+function renderPicks() {
+  $('locPick').innerHTML = boot.locations.map((l) =>
+    `<label><input type="checkbox" class="locc" value="${esc(l.id)}" ${l.demo ? '' : 'checked'}/> ${esc(l.name)}</label>`).join('') || '—';
+}
+
+async function loadDash() {
+  dash = await invoke('getDashboard', { campaignId: $('campaignSelect').value });
+  render();
+}
+
+function render() {
+  const d = dash;
+  const k = d.kpi;
+  const cash = (n) => money(n, d.campaign.currency, lang);
+  const manage = (html) => (d.canManage ? html : `<span class="dim">${u('u_admin_only')}</span>`);
+  const byStatus = (s) => d.points.filter((p) => p.status === s);
+  const none = (key) => `<div class="dim">${u(key)}</div>`;
+
+  const C = 2 * Math.PI * 52;
+  $('verRing').setAttribute('stroke-dasharray', `${(k.ver / 100) * C} ${C}`);
+  $('verText').textContent = `${k.ver}%`;
+  $('kpis').innerHTML = [
+    [k.total, 'u_k_total', ''], [k.verified, 'u_k_verified', 'good'], [k.submitted, 'u_k_submitted', 'warn'],
+    [k.silent + k.rejected, 'u_k_silent', ''], [k.systemicHqCauses, 'u_k_hq', k.systemicHqCauses ? 'bad' : 'good'],
+    [k.reauditFailed, 'u_k_failed', k.reauditFailed ? 'bad' : 'good'],
+  ].map(([n, key, cls]) => `<div class="kpi ${cls}"><div class="n">${n}</div><div class="l">${u(key)}</div></div>`).join('');
+
+  $('grid').innerHTML = d.points.map((p) => `<div class="sq ${esc(p.status)}" title="${esc(p.location)} — ${esc(t(lang, `st_${p.status}`))}"></div>`).join('');
+  $('legend').innerHTML = ['assigned', 'submitted', 'verified', 'rejected', 'reaudit_pending', 'reaudit_passed', 'reaudit_failed']
+    .map((s) => `<span><i class="sw ${s}"></i>${esc(t(lang, `st_${s}`))}</span>`).join('');
+
+  const waiting = byStatus('submitted');
+  $('verify').innerHTML = waiting.map((p) => `
+    <div class="proof" data-card="${esc(p.aKey)}">
+      <div class="photo dim">${u('u_loading')}</div>
+      <div class="body">
+        <div><b>${esc(p.location)}</b> <span class="dim">${esc(p.region || '')}</span></div>
+        <div class="${p.causeCode ? 'check no' : 'dim'}">${esc(p.causeCode ? causeLabel(lang, p.causeCode) : u('u_everything_done'))}</div>
+        <div class="detail"></div>
+        <div class="actions">${manage(`<button class="primary small" data-act="accept">${u('u_accept')}</button><button class="small" data-act="askReject">${u('u_reject')}</button>`)}
+          <button class="small" data-act="issue" data-issue="${esc(p.issueKey)}">${u('u_open_issue')}</button></div>
+      </div>
+    </div>`).join('') || none('u_no_review');
+  loadEvidence(waiting);
+
+  const source = d.campaign.sourceIssueKey;
+  $('sourceLine').hidden = !source;
+  $('sourceLine').innerHTML = source ? `${u('u_shipped_in')} <button class="small" data-act="issue" data-issue="${esc(source)}">${esc(source)}</button>` : '';
+
+  $('waiting').innerHTML = d.points.filter((p) => p.waitingForLocation).sort((x, y) => y.exposure.high - x.exposure.high).map((p) => `
+    <div class="item" data-card="${esc(p.aKey)}" style="flex-wrap:wrap;align-items:center">
+      <span>${esc(p.location)} <span class="dim">${esc(t(lang, `st_${p.status}`))}${p.remindedAt ? ` · ${u('u_reminded')} ${esc(p.remindedAt.slice(0, 10))}` : ''}</span></span>
+      ${p.proofUrl ? `<button class="small" data-act="remind">${u('u_remind')}</button>` : ''}
+    </div>`).join('') || none('u_no_waiting');
+
+  $('sysList').innerHTML = d.hqClusters.map((c) => `
+    <div class="item"><span><b>${esc(causeLabel(lang, c.code))}</b><br/><span class="dim">${esc(c.locations.join(', '))}</span></span>
+      <span class="tag hq">${u('u_points')}: ${c.count}</span></div>`).join('') || none('u_no_systemic');
+
+  const max = Math.max(1, ...d.queue.map((p) => p.exposure.high));
+  $('queue').innerHTML = d.queue.slice(0, 10).map((p) => `
+    <div class="item" style="display:block">
+      <div style="display:flex;justify-content:space-between;gap:10px">
+        <span>${esc(p.location)} ${p.causeCode ? `<span class="tag ${p.causeHQ ? 'hq' : 'store'}">${u(p.causeHQ ? 'u_hq' : 'u_store')}</span>` : ''}<br/>
+        <span class="dim">${esc(p.causeCode ? causeLabel(lang, p.causeCode) : t(lang, `st_${p.status}`))} · ${p.exposure.days} ${u('u_overdue')}</span></span>
+        <span>${cash(p.exposure.low)} – ${cash(p.exposure.high)}</span>
+      </div>
+      <div class="bar"><i style="width:${Math.round((p.exposure.high / max) * 100)}%"></i></div>
+    </div>`).join('') || none('u_all_verified');
+
+  $('reaudit').innerHTML = byStatus('reaudit_pending').map((p) => `
+    <div class="item" data-card="${esc(p.aKey)}" style="flex-wrap:wrap"><span>${esc(p.location)}</span>
+      <span class="actions">${manage(`<button class="small" data-act="held">${u('u_held')}</button><button class="small danger" data-act="askFail">${u('u_not_held')}</button>`)}</span></div>`).join('') || none('u_no_reaudits');
+
+  $('trust').innerHTML = d.trust.sample
+    ? `<div style="font-size:26px;font-weight:800">${d.trust.passed} / ${d.trust.sample}</div><div>${u('u_trust_line')}</div><div class="dim">${u('u_trust_note')}</div>`
+    : none('u_trust_empty');
+
+  renderLinks();
+}
+
+function renderLinks() {
+  const d = dash;
+  if (!d.canManage) { $('links').innerHTML = `<tr><td class="dim">${u('u_admin_only')}</td></tr>`; return; }
+  $('links').innerHTML = (d.linkError ? `<tr><td colspan="4" class="check no">${u('u_link_error')}</td></tr>` : '') + d.points.map((p) => `
+    <tr data-card="${esc(p.aKey)}">
+      <td>${esc(p.location)}</td>
+      <td><span class="dim">${esc(t(lang, `st_${p.status}`))}</span></td>
+      <td style="width:42%">${p.proofUrl ? `<input readonly value="${esc(p.proofUrl)}" aria-label="link" />` : `<span class="dim">${p.linkState === 'revoked' ? u('u_revoked') : p.linkState === 'expired' ? u('u_expired') : '—'}</span>`}</td>
+      <td style="text-align:right;white-space:nowrap">${p.proofUrl ? `<button class="small" data-act="copy">${u('u_copy')}</button> <button class="small" data-act="whatsapp">${u('u_whatsapp')}</button> <button class="small danger" data-act="revoke">${u('u_revoke')}</button> ` : ''}<button class="small" data-act="reissue">${u('u_new_link')}</button></td>
+    </tr>`).join('');
+}
+
+const card = (aKey, container = 'verify') => [...$(container).querySelectorAll('[data-card]')].find((el) => el.dataset.card === aKey);
+
+/** Photos are loaded one by one so a large queue does not hold up the page. */
+async function loadEvidence(points) {
+  const campaignId = dash.campaign.id;
+  for (const p of points.slice(0, 12)) {
+    if (dash.campaign.id !== campaignId) return;
+    await showEvidence(p.aKey);
+  }
+  for (const p of points.slice(12)) {
+    const el = card(p.aKey);
+    if (el) el.querySelector('.photo').innerHTML = `<button class="small" data-act="evidence">${u('u_show_proof')}</button>`;
+  }
+}
+
+async function showEvidence(aKey) {
+  let e;
+  try { e = await invoke('getEvidence', { aKey }); } catch { e = { photoError: true }; }
+  const el = card(aKey);
+  if (!el) return;
+  el.querySelector('.photo').innerHTML = e.photo ? `<img data-act="zoom" alt="proof" src="${esc(e.photo)}" />` : u(e.photoError ? 'u_photo_failed' : 'u_no_photo');
+  const dup = e.duplicateOf;
+  el.querySelector('.detail').innerHTML = (dup ? `<div class="dup">⚠ ${u(dup.exact ? 'u_dup_exact' : 'u_dup_similar')} ${esc(dup.sameLocation ? u('u_dup_self') : dup.location)} (${esc(dup.at.slice(0, 10))}) <button class="small" data-act="issue" data-issue="${esc(dup.issueKey)}">${esc(dup.issueKey)}</button></div>` : '') + (e.results || []).map((r) => `<div class="check ${r.done ? '' : 'no'}">${r.done ? '✓' : '✗'} ${esc(r.label)}</div>`).join('')
+    + (e.comment ? `<div class="dim">“${esc(e.comment)}”</div>` : '');
+}
+
+/** Inline reason box instead of prompt(), which the sandbox may block. */
+function askReason(container, placeholder, action) {
+  container.querySelector('.reasonBox')?.remove();
+  const box = document.createElement('div');
+  box.className = 'actions reasonBox';
+  box.style.width = '100%';
+  box.innerHTML = `<input class="reason" maxlength="500" placeholder="${esc(placeholder)}" /><button class="small danger" data-act="${action}">${u('u_confirm_reject')}</button><button class="small" data-act="cancel">${u('u_cancel')}</button>`;
+  (container.querySelector('.body') || container).appendChild(box);
+  box.querySelector('input').focus();
+}
+
+/** Adds locations in batches with visible progress; what failed stays in `pending` for a retry. */
+async function addInBatches(campaignId, ids) {
+  const left = [...ids];
+  const failed = [];
+  let error = '';
+  while (left.length) {
+    say(`${u('u_progress')}: ${ids.length - left.length} / ${ids.length}`);
+    const batch = left.splice(0, boot.batchSize);
+    const r = await invoke('addCampaignLocations', { campaignId, locationIds: batch });
+    if (r.failed) { failed.push(...batch); error = r.error; }
+  }
+  say('');
+  return { failed, error };
+}
+
+async function createCampaign() {
+  if (!pending) {
+    const ids = [...document.querySelectorAll('.locc:checked')].map((c) => c.value);
+    if (!ids.length) throw new Error(u('u_need_locations'));
+    const { campaignId } = await invoke('createCampaign', {
+      name: $('cName').value, deadline: $('cDeadline').value, projectKey: $('cProject').value.trim(),
+      upliftLow: $('cLow').value, upliftHigh: $('cHigh').value, currency: $('cCurrency').value, lang,
+      requirementsText: $('cReqs').value, sourceIssueKey: $('cSource').value,
+    });
+    pending = { campaignId, ids };
+  }
+  const { failed, error } = await addInBatches(pending.campaignId, pending.ids);
+  const { campaignId } = pending;
+  pending = failed.length ? { campaignId, ids: failed } : null;
+  applyStrings();
+  await load(campaignId);
+  if (failed.length) throw new Error(`${u('u_failed_some')} ${error}`);
+  $('setup').hidden = true;
+  say(u('u_created'));
+}
+
+async function loadDemo(projectKey) {
+  const { campaignId, locationIds } = await invoke('startDemo', { projectKey, lang });
+  boot = boot || (await invoke('getBootstrap'));
+  const { failed, error } = await addInBatches(campaignId, locationIds);
+  if (failed.length) throw new Error(error);
+  say(u('u_finishing'));
+  await invoke('finishDemo', { campaignId });
+  say('');
+  $('setup').hidden = true;
+  await load(campaignId);
+}
+
+const ACTIONS = {
+  setup: () => { $('setup').hidden = false; $('setup').scrollIntoView(); },
+  demo: (b) => loadDemo($(b.dataset.key).value.trim()),
+  issue: (b) => router.open(`/browse/${b.dataset.issue}`),
+  zoom: (img) => { $('zoom').querySelector('img').src = img.src; $('zoom').style.display = 'flex'; },
+  evidence: (b, aKey) => showEvidence(aKey),
+  accept: async (b, aKey) => { await invoke('verifyProof', { aKey, decision: 'accept' }); await loadDash(); },
+  askReject: (b, aKey, box) => askReason(box, u('u_reason'), 'reject'),
+  reject: async (b, aKey, box) => { await invoke('verifyProof', { aKey, decision: 'reject', note: box.querySelector('.reason').value }); await loadDash(); },
+  held: async (b, aKey) => { await invoke('closeReauditAction', { aKey, outcome: 'passed' }); await loadDash(); },
+  askFail: (b, aKey, box) => askReason(box, u('u_what_wrong'), 'fail'),
+  fail: async (b, aKey, box) => { await invoke('closeReauditAction', { aKey, outcome: 'failed', note: box.querySelector('.reason').value }); await loadDash(); },
+  cancel: (b) => b.closest('.reasonBox').remove(),
+  copy: async (b, aKey, row) => {
+    const input = row.querySelector('input');
+    input.select();
+    let ok = false;
+    try { await navigator.clipboard.writeText(input.value); ok = true; } catch { ok = document.execCommand('copy'); }
+    say(u(ok ? 'u_copied' : 'u_copy_manual'));
+  },
+  whatsapp: (b, aKey) => {
+    const p = dash.points.find((x) => x.aKey === aKey);
+    const text = `${t(dash.campaign.lang, 'p_title')}: ${dash.campaign.name} — ${p.location}. ${p.proofUrl}`;
+    return router.open(`https://wa.me/${p.waNumber || ''}?text=${encodeURIComponent(text)}`);
+  },
+  remind: async (b, aKey) => {
+    const p = dash.points.find((x) => x.aKey === aKey);
+    const L = dash.campaign.lang;
+    const text = `${t(L, 'm_remind')}: ${dash.campaign.name} — ${p.location}. ${t(L, 'p_due')}: ${dash.campaign.deadline}. ${p.proofUrl}`;
+    await router.open(`https://wa.me/${p.waNumber || ''}?text=${encodeURIComponent(text)}`);
+    await invoke('markReminded', { aKey });
+    await loadDash();
+  },
+  revoke: async (b, aKey) => { await invoke('revokeLink', { aKey }); await loadDash(); },
+  reissue: async (b, aKey) => { await invoke('reissueLink', { aKey }); await loadDash(); },
+};
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const box = el.closest('[data-card]');
+  act(el.tagName === 'BUTTON' ? el : null, async () => ACTIONS[el.dataset.act](el, box?.dataset.card, box));
+});
+$('zoom').onclick = () => { $('zoom').style.display = 'none'; };
+$('campaignSelect').onchange = () => act(null, loadDash);
+$('btnSetup').onclick = () => { $('setup').hidden = !$('setup').hidden; };
+$('btnReaudit').onclick = () => act($('btnReaudit'), async () => {
+  const r = await invoke('runReauditNow');
+  if (boot.campaigns.length) await loadDash();
+  say(`${u('u_reaudit_done')} ${r.processed}`);
+});
+$('importBtn').onclick = () => act($('importBtn'), async () => {
+  const r = await invoke('importLocations', { csv: $('csv').value });
+  boot = await invoke('getBootstrap');
+  renderPicks();
+  say(`${u('u_importing')}: ${r.created}, ${u('u_skipped')}: ${r.skipped}`);
+});
+$('createBtn').onclick = () => act($('createBtn'), createCampaign);
+$('resetDemoBtn').onclick = () => act($('resetDemoBtn'), async () => { await invoke('resetDemo'); await load(); });
+$('langSelect').onchange = () => {
+  lang = pickLang($('langSelect').value);
+  try { localStorage.setItem(LANG_KEY, lang); } catch { /* per-viewer convenience only */ }
+  applyStrings();
+  if (dash) render();
+};
+
+$('langSelect').value = lang;
+$('cCurrency').innerHTML = CURRENCIES.map((c) => `<option>${c}</option>`).join('');
+applyStrings();
+act(null, () => load());
