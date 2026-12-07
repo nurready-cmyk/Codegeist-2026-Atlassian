@@ -2,7 +2,8 @@
 
 > **Before submitting, replace/verify every item in this checklist:**
 > - [ ] Installation link (from `forge install` / Marketplace listing) — not yet generated
-> - [ ] Demo video URL (≤ 3 min, English voiceover or subtitles) — not yet recorded
+> - [ ] Demo video URL (English voiceover or subtitles; length limit per the current
+>   rules — verify on the rules page) — not yet recorded
 > - [ ] Screenshots: dashboard VER ring, systemic HQ failure card, phone proof form, re-audit queue
 > - [ ] Live-verified on a clean test site (photo upload, consent prompt, web trigger URL step)
 > - [ ] Confirm rules' language requirement; if English UI is mandatory, note the bilingual plan below
@@ -58,7 +59,7 @@ Forge app (Node.js runtime) for Jira:
 - **Forge KVS** (`storage:app`) — campaigns, locations, assignments, tokens, re-audit
   queues, event journals. Photos stay in Jira as issue attachments.
 - **A single web trigger** serves the mobile proof form (GET) and accepts submissions
-  (POST): random 30-day revocable tokens, rate limiting, image magic-byte validation,
+  (POST): random 30-day tokens, rate limiting, image magic-byte validation,
   idempotency via submission markers.
 - **A scheduled daily trigger** runs spot re-audits; the same handler backs the dashboard's
   "run re-audit now" button so demos are honest.
@@ -72,19 +73,21 @@ Forge app (Node.js runtime) for Jira:
   CommonJS in an ESM app; `@forge/kvs` replaced the old `@forge/api` storage. Several of
   these passed unit tests but would have failed at deploy — we now verify contracts
   against the developer docs, not just test greens.
-- **Multipart photo upload from the Forge runtime** — the day-1 spike; fallback is a
-  hand-built multipart body if `FormData` misbehaves.
+- **Multipart photo upload from the Forge runtime** — the top spike risk; live
+  verification is pending (see the checklist above), and the fallback is a hand-built
+  multipart body if `FormData` misbehaves.
 - **Honest metrics are a design problem.** It is tempting to show "trust: 87%". We chose
   to show sample sizes and refusal to extrapolate instead — and had to design the UI so
   that honesty still reads as confidence.
 
 ## Accomplishments that we're proud of
 
-- One grouped HQ task per systemic cause — the feature managers actually asked for.
+- One grouped HQ task per systemic cause; the failure cause codes come from real
+  network practice (POS updates, materials delivery, staff training).
 - Full loop works without giving location staff Jira accounts: link → phone → photo →
   Jira attachment → verification → spot re-audit → resubmission on the same link.
-- Security posture beyond hackathon norm: capability tokens with expiry and rate limits,
-  fail-closed permission checks, escaped rendering, idempotent submissions.
+- Security posture: capability tokens with expiry and rate limits, fail-closed
+  permission checks, escaped rendering, idempotent submissions.
 - A Judge Path that evaluates the app on the judge's own data, not only on seeded demo
   content (demo data is always labeled).
 
@@ -98,7 +101,8 @@ Forge app (Node.js runtime) for Jira:
 ## What's next
 
 - **Rovo agent** ("Wavefront Analyst") answering "how is the rollout going?" with
-  campaign state, systemic failures and the fix-first queue (read-only actions).
+  campaign state, systemic failures and the fix-first queue. Read-only actions;
+  implemented on a review branch (PR #2), deploy verification pending.
 - WhatsApp message templates per location, bulk link revocation, per-location language
   selection (RU/KK/EN).
 - Marketplace listing with the free tier for small chains.
@@ -109,12 +113,12 @@ Forge app (Node.js runtime) for Jira:
 
 1. Install via the installation link on a Jira Cloud site with a test project (e.g. key `WF`).
 2. Open **Apps → Wavefront** → "Настройка" (Settings).
-3. Run `forge webtrigger` URL step: paste the web trigger URL into Settings (it is shown
-   after deploy; without it the dashboard cannot build proof links).
+3. Paste the web trigger URL into Settings (obtained via `forge webtrigger create` after
+   deploy — see README; without it the dashboard cannot build proof links).
 4. Press **"Загрузить демо-данные"** — 12 demo locations with mixed states appear.
 5. Judge Path (5 minutes): see README → "Judge Path — сценарий проверки для судьи".
 
 *UI language note: the operational UI is Russian (the target users are RU-speaking
-chains). If the rules require an English UI, the i18n branch adds an EN/RU toggle; the
-demo video and this text are English regardless. — **verify the current rules before
+chains). If the rules require an English UI, the planned addition is an EN/RU toggle;
+the demo video and this text are English regardless. — **verify the current rules before
 submitting**.*

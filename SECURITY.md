@@ -4,15 +4,15 @@
 
 Please do not open public issues for security reports. Use
 [GitHub Security Advisories](https://github.com/nurready-cmyk/Codegeist-2026-Atlassian/security/advisories/new)
-for private disclosure. This is a hackathon project maintained by a small team; we aim to
-acknowledge reports within 7 days.
+for private disclosure. This is a hackathon project maintained by a small team — there
+is no formal response-time commitment.
 
 ## Trust boundaries and how they are protected
 
 **Public proof form (web trigger).** The only unauthenticated surface. A location's form
 is opened via a capability URL containing a random 40-character token.
 
-- Tokens expire after 30 days and can be revoked (`active` flag).
+- Tokens expire after 30 days.
 - Rate limit: 10 requests per 10 minutes per token (KVS sliding window).
 - Submission size cap: ~300 KB base64; images are validated by magic bytes (JPEG/PNG
   signatures), not by file extension.
@@ -34,12 +34,14 @@ its own.
 ## Known limitations (by design, for v1)
 
 - A proof link authorizes whoever holds it. Treat links as secrets: send them to the
-  location's manager only. If a link leaks, revoke it by re-creating the campaign or ask
-  a Jira admin to deactivate the token (event journal records all submissions).
+  location's manager only. The token record has an `active` flag that is enforced on
+  every request, but **v1 ships no self-serve revocation**: there is no admin button or
+  API to deactivate a leaked link (re-creating the campaign does not help — old tokens
+  still resolve to their assignments). All submissions are recorded in the event journal.
 - Magic-byte validation confirms a file is an image; it is not a full malware scanner.
   Photos become Jira attachments, so Jira's own attachment handling applies.
 - Rate limiting is per token, not global. Enumerating tokens is impractical
-  (2^160 space), but a global throttle is on the roadmap.
+  (2^160 space), but a global throttle does not exist in v1.
 
 ## Scope
 

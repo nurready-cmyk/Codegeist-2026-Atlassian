@@ -17,7 +17,7 @@ describes what data the app handles, where it lives, and who can see it.
   code, an optional comment (max 500 characters), timestamps. **Photos are not stored in
   app storage** — they are uploaded as attachments to Jira issues and live in the
   customer's Jira site.
-- Random access tokens for proof links, with expiry dates and revocation flags.
+- Random access tokens for proof links, with expiry dates and an `active` flag.
 - Re-audit (spot-check) schedules and outcomes.
 - An event journal per assignment (last 50 events: who/when/what).
 - Rate-limit buckets (timestamps per token).
@@ -38,7 +38,9 @@ and proof photo attachments, created via the Jira REST API with the `wavefront` 
 
 - Proof links are capability URLs: anyone holding a link can view that location's form
   and submit proof for it. Links are random (40 characters), expire after 30 days,
-  can be revoked, and are rate-limited (10 requests per 10 minutes per link).
+  and are rate-limited (10 requests per 10 minutes per link). The data model has an
+  `active` flag that is enforced on every request, but v1 has no self-serve revocation —
+  see SECURITY.md, "Known limitations".
 - Dashboard data is visible only to users with access to the campaign's Jira project.
   Proof links and management actions additionally require project admin rights.
   The app checks permissions against Jira itself (`asUser` permission queries) and
@@ -50,11 +52,13 @@ and proof photo attachments, created via the Jira REST API with the `wavefront` 
 
 - Proof link expiry: 30 days from campaign creation, auto-renewed when a re-audit fails
   so the location can resubmit.
-- Uninstalling the app removes its Forge hosted storage per Atlassian platform policy.
-  Jira issues, comments, and photo attachments created by the app remain in Jira and can
-  be removed manually (search for the `wavefront` label).
-- Demo data is clearly labeled "ДЕМО:" / "демонстрационные данные" and can be removed
-  from the app's indexes with the "Убрать демо" button (Jira issues are removed manually).
+- Forge hosted storage is managed by the Atlassian platform; for retention after
+  uninstall, see Atlassian's Forge data-storage documentation — the app itself has no
+  data outside that storage and the customer's Jira site.
+- Jira issues, comments, and photo attachments created by the app stay in Jira until
+  removed manually (search for the `wavefront` label).
+- Demo data is labeled "ДЕМО:" / "демонстрационные данные". The "Убрать демо" button
+  removes demo entries from the app's indexes; it does not delete Jira issues.
 
 ## Contact
 
