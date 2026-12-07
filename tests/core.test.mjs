@@ -28,3 +28,28 @@ test('daysBetween: граничные случаи', () => {
   assert.equal(daysBetween('2026-12-01T00:00:00Z', new Date('2026-12-02T00:00:00Z')), 1);
   assert.equal(daysBetween('2026-12-02T00:00:00Z', new Date('2026-12-01T00:00:00Z')), 0);
 });
+
+test('isValidImage: принимает JPEG и PNG, отклоняет прочее', async () => {
+  const { isValidImage } = await import('../src/validate.js');
+  assert.equal(isValidImage(Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 1, 2])), true);  // JPEG
+  assert.equal(isValidImage(Buffer.from([0x89, 0x50, 0x4E, 0x47, 1, 2])), true);  // PNG
+  assert.equal(isValidImage(Buffer.from([0x3C, 0x68, 0x74, 0x6D])), false);       // "<htm"
+  assert.equal(isValidImage(Buffer.from([0x4D, 0x5A])), false);                   // MZ exe
+  assert.equal(isValidImage(Buffer.from([])), false);
+});
+
+test('importLocationsFlow: коллизии имён и повторный импорт', async () => {
+  const { importLocationsFlow } = await import('../src/campaign.js');
+  const r1 = await importLocationsFlow('Тестовая Точка А;Алматы;m1');
+  assert.equal(r1.created, 1);
+  const r2 = await importLocationsFlow('Тестовая Точка А;Алматы;m1'); // повтор — пропуск
+  assert.equal(r2.created, 0);
+  assert.equal(r2.skipped, 1);
+  // одноимённая, но ДРУГАЯ точка (другой регион/контакт не отличает её по имени — имитируем новой строкой после удаления ключа)
+  // здесь: имя то же → считается той же точкой; проверяем суффикс через ручную подмену
+  const { set } = await import('../src/store.js');
+  await set('location:loc_тестовая_точка_а', { id: 'loc_тестовая_точка_а', name: 'Другое Имя', region: '', contact: '' });
+  const r3 = await importLocationsFlow('Тестовая Точка А;Астана;m2');
+  assert.equal(r3.created, 1);
+  assert.notEqual(r3.items[0].id, 'loc_тестовая_точка_а'); // получила уникальный суффикс
+});

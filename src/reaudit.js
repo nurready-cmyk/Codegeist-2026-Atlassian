@@ -1,4 +1,4 @@
-import { get, set, logEvent, todayKey } from './store.js';
+import { get, set, del, logEvent, todayKey } from './store.js';
 import { createIssue, linkIssues, addComment } from './jira.js';
 
 /**
@@ -58,6 +58,8 @@ export async function processDueReaudits() {
       await linkIssues(issueKey, assignment.issueKey, 'Relates');
       rec.resultIssueKey = issueKey;
       await set(recKey, rec);
+      // Индекс открытого ре-аудита: по назначению → день (для закрытия с дашборда)
+      await set(`reauditOpen:${aKey}`, day);
 
       assignment.status = 'reaudit_pending';
       await set(aKey, assignment);
@@ -69,7 +71,9 @@ export async function processDueReaudits() {
 }
 
 /** Результат ре-аудаита фиксирует проверяющий с дашборда. */
-export async function closeReaudit(aKey, day, outcome, note, accountId) {
+export async function closeReaudit(aKey, outcome, note, accountId) {
+  const day = await get(`reauditOpen:${aKey}`);
+  if (!day) throw new Error('reaudit not found or already closed');
   const recKey = `reaudit:${aKey}:${day}`;
   const rec = await get(recKey);
   if (!rec || rec.status !== 'created') throw new Error('reaudit not found or already closed');
@@ -77,6 +81,7 @@ export async function closeReaudit(aKey, day, outcome, note, accountId) {
   rec.outcome = outcome; // 'passed' | 'failed'
   rec.checkedAt = new Date().toISOString();
   await set(recKey, rec);
+  await del(`reauditOpen:${aKey}`);
 
   const assignment = await get(aKey);
   assignment.status = outcome === 'passed' ? 'reaudit_passed' : 'reaudit_failed';

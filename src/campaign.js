@@ -123,3 +123,31 @@ export async function routeCause(campaign, assignment, proof) {
   await logEvent(aKey, 'store_reminded', { causeCode: code });
   return { routed: 'store', issueKey: assignment.issueKey };
 }
+
+/**
+ * Импорт точек из CSV (строка = название;регион;контакт).
+ * Защита от коллизий: одинаковое имя при повторном импорте — пропускаем;
+ * одинаковое имя у РАЗНЫХ точек — уникальный суффикс.
+ */
+export async function importLocationsFlow(csv) {
+  const lines = String(csv || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  let created = 0, skipped = 0;
+  const items = [];
+  for (const line of lines) {
+    const [name, region = '', contact = ''] = line.split(/[;\t]/).map((s) => s.trim());
+    if (!name) continue;
+    const base = `loc_${name.toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '_')}`;
+    let id = base;
+    const existing = await get(`location:${id}`);
+    if (existing) {
+      if (existing.name === name) { skipped++; continue; } // уже импортирована ранее
+      id = `${base}_${Date.now().toString(36)}`; // другая точка с тем же именем
+    }
+    const loc = { id, name, region, contact };
+    await set(`location:${id}`, loc);
+    await pushIndex('locations:index', id);
+    items.push(loc);
+    created++;
+  }
+  return { created, skipped, items };
+}

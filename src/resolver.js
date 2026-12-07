@@ -1,6 +1,6 @@
 import Resolver from '@forge/resolver';
 import { get, set, pushIndex, logEvent, assignKey, todayKey } from './store.js';
-import { createCampaignFlow, computeExposure, CAUSE_CODES, isHQCause } from './campaign.js';
+import { createCampaignFlow, computeExposure, CAUSE_CODES, isHQCause, importLocationsFlow } from './campaign.js';
 import { scheduleReaudit, processDueReaudits, closeReaudit } from './reaudit.js';
 import { addComment } from './jira.js';
 
@@ -19,21 +19,8 @@ resolver.define('getBootstrap', async () => {
   return { campaigns: campaigns.filter(Boolean), locations: locations.filter(Boolean), wtBase, causeCodes: CAUSE_CODES };
 });
 
-/** Импорт точек из CSV: name;region;contact (по строке на точку) */
-resolver.define('importLocations', async ({ payload }) => {
-  const lines = String(payload.csv || '').split('\n').map((l) => l.trim()).filter(Boolean);
-  const created = [];
-  for (const line of lines) {
-    const [name, region = '', contact = ''] = line.split(/[;\t]/).map((s) => s.trim());
-    if (!name) continue;
-    const id = `loc_${name.toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '_')}`;
-    const loc = { id, name, region, contact };
-    await set(`location:${id}`, loc);
-    await pushIndex('locations:index', id);
-    created.push(loc);
-  }
-  return { created: created.length };
-});
+/** Импорт точек из CSV: name;region;contact (по строке на точку). Коллизии обрабатываются в importLocationsFlow. */
+resolver.define('importLocations', async ({ payload }) => importLocationsFlow(payload.csv));
 
 /** URL webtrigger'а (из `forge webtrigger`) — сохраняем, чтобы строить ссылки для WhatsApp. */
 resolver.define('setWebtriggerUrl', async ({ payload }) => {
@@ -86,14 +73,14 @@ resolver.define('getDashboard', async ({ payload }) => {
       (hqClusters[a.causeCode] = hqClusters[a.causeCode] || []).push(loc.name);
     }
     let proofUrl = '';
-    // Токен ищем сканированием по шаблону нельзя — храним обратный индекс при создании (см. note в README).
     const tok = await get(`tokenByAssign:${aKey}`);
     if (tok && wtBase) proofUrl = `${wtBase}?token=${tok}`;
+    const reauditOpenDay = await get(`reauditOpen:${aKey}`);
     points.push({
       aKey, location: loc.name, region: loc.region, status: a.status,
       causeCode: a.causeCode, causeLabel: a.causeCode ? CAUSE_CODES[a.causeCode]?.label : null,
       causeHQ: a.causeCode ? isHQCause(a.causeCode) : null,
-      exposure, issueKey: a.issueKey, proofUrl,
+      exposure, issueKey: a.issueKey, proofUrl, reauditOpenDay,
     });
   }
 
@@ -166,8 +153,8 @@ resolver.define('runReauditNow', async () => {
 });
 
 resolver.define('closeReauditAction', async ({ payload, context }) => {
-  const { aKey, day, outcome, note } = payload;
-  return closeReaudit(aKey, day, outcome, note || '', context?.accountId || 'unknown');
+  const { aKey, outcome, note } = payload;
+  return closeReaudit(aKey, outcome, note || '', context?.accountId || 'unknown');
 });
 
 export const handler = resolver.getDefinitions();

@@ -31,6 +31,10 @@ export async function set(key, value) {
   return storage.set(key, value);
 }
 
+export async function del(key) {
+  return storage.delete(key);
+}
+
 export async function pushIndex(indexKey, id) {
   const list = await get(indexKey, []);
   if (!list.includes(id)) {

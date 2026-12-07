@@ -2,6 +2,7 @@ import { get, set, logEvent } from './store.js';
 import { attachPhoto } from './jira.js';
 import { routeCause, CAUSE_CODES } from './campaign.js';
 import { renderProofPage } from './proofPage.js';
+import { isValidImage, rateLimit } from './validate.js';
 
 /**
  * Единственный webtrigger: GET → HTML-форма точки; POST → приём доказательства.
@@ -40,6 +41,11 @@ export async function handler(event) {
   try {
     const token = event.queryParameters?.token || event.queryStringParameters?.token || '';
     if (!token) return json(400, { error: 'token required' });
+
+    // Rate-limit: 10 запросов за 10 минут на токен (защита от перебора и флуда).
+    if (!(await rateLimit(token))) {
+      return json(429, { error: 'Слишком много запросов. Подождите несколько минут.' });
+    }
 
     if ((event.httpMethod || 'GET').toUpperCase() === 'POST') {
       return await submitProof(token, event);
@@ -84,12 +90,22 @@ async function submitProof(token, event) {
     return json(400, { error: 'photo required, ~200KB max after compression' });
   }
 
+  // Валидация: декодируем и проверяем сигнатуру изображения (JPEG/PNG).
+  let bytes;
+  try {
+    bytes = Buffer.from(photoBase64, 'base64');
+  } catch {
+    return json(400, { error: 'invalid image encoding' });
+  }
+  if (!isValidImage(bytes)) {
+    return json(400, { error: 'Файл не является изображением (JPEG/PNG).' });
+  }
+
   // Маркер идемпотентности — ДО внешних вызовов.
   await set(`submission:${submissionId}`, { at: new Date().toISOString(), token });
 
   let attachmentId = null;
   try {
-    const bytes = Buffer.from(photoBase64, 'base64');
     attachmentId = await attachPhoto(assignment.issueKey, bytes, `proof-${submissionId}.jpg`);
   } catch (e) {
     console.error('attachment failed', e);

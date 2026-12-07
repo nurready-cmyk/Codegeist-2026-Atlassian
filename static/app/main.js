@@ -60,12 +60,26 @@ async function loadDash(campaignId) {
       </span>
     </div>`).join('') || '<span class="disc">Нет доказательств на проверке.</span>';
 
+  $('reaudit').innerHTML = d.points.filter((p) => p.status === 'reaudit_pending').map((p) => `
+    <div class="qitem"><span>${esc(p.location)}</span>
+      <span>
+        <button class="ghost" onclick="closeRa('${esc(p.aKey)}','passed')">Выдержал</button>
+        <button class="ghost" onclick="closeRa('${esc(p.aKey)}','failed')">Не выдержал</button>
+      </span>
+    </div>`).join('') || '<span class="disc">Нет открытых ре-аудитов.</span>';
+
   $('links').innerHTML = d.points.filter((p) => p.proofUrl).map((p) => `<div>${esc(p.location)}: <a href="${esc(p.proofUrl)}" target="_blank">ссылка</a></div>`).join('') || 'Укажите URL webtrigger в «Настройке».';
 }
 
 window.verify = async (aKey, decision) => {
   const note = decision === 'reject' ? prompt('Причина отклонения:') || '' : '';
   await bridge.invoke('verifyProof', { aKey, decision, note });
+  loadDash($('campaignSelect').value);
+};
+
+window.closeRa = async (aKey, outcome) => {
+  const note = outcome === 'failed' ? prompt('Что не сошлось при повторной проверке:') || '' : '';
+  await bridge.invoke('closeReauditAction', { aKey, outcome, note });
   loadDash($('campaignSelect').value);
 };
 
