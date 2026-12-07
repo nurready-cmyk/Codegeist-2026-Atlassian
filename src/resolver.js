@@ -3,11 +3,11 @@ import { webTrigger } from '@forge/api';
 import { get, set, logEvent, assignKey } from './store.js';
 import {
   createCampaignRecord, addLocationsBatch, isHQCause, isVerified, importLocationsFlow,
-  issueToken, revokeToken, BATCH_SIZE,
+  issueToken, revokeToken, setSourceIssue, canSubmitProof, BATCH_SIZE,
 } from './campaign.js';
-import { campaignOverview, inChunks } from './overview.js';
+import { campaignOverview, inChunks, visibleCampaigns } from './overview.js';
 import { scheduleReaudit, processDueReaudits, closeReaudit } from './reaudit.js';
-import { addComment, readAttachment } from './jira.js';
+import { addComment, readAttachment, canSeeIssue } from './jira.js';
 import { startDemo, finishDemo, resetDemoFlow } from './demo.js';
 import { isJiraAdmin, projectAccess, requireJiraAdmin, requireProjectAdmin } from './authz.js';
 import { t } from './i18n.js';
@@ -41,14 +41,7 @@ async function loadAssignmentAsAdmin(aKey) {
 /* ---------- Lists ---------- */
 
 resolver.define('getBootstrap', async () => {
-  const access = new Map();
-  const campaigns = [];
-  for (const id of await get('campaigns:index', [])) {
-    const c = await get(`campaign:${id}`);
-    if (!c) continue;
-    if (!access.has(c.projectKey)) access.set(c.projectKey, await projectAccess(c.projectKey));
-    if (access.get(c.projectKey).canView) campaigns.push(c);
-  }
+  const campaigns = (await visibleCampaigns()).map((v) => v.campaign);
   const locations = (await inChunks(await get('locations:index', []), (id) => get(`location:${id}`)))
     .filter(Boolean)
     .map(({ id, name, region, demo }) => ({ id, name, region, demo: Boolean(demo) })); // contacts stay on the server
@@ -64,12 +57,16 @@ resolver.define('importLocations', async ({ payload }) => {
 
 resolver.define('createCampaign', async ({ payload }) => {
   const { name, deadline, upliftLow, upliftHigh, currency, lang, requirementsText, projectKey } = payload;
+  const sourceIssueKey = String(payload.sourceIssueKey || '').trim().toUpperCase();
   await requireProjectAdmin(projectKey);
   const requirements = String(requirementsText || '').split('\n').map((l) => l.trim()).filter(Boolean).map((label) => ({ label }));
   if (!String(name || '').trim()) throw new Error('Enter the campaign name.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline || '')) throw new Error('Choose the deadline.');
   if (Number(upliftLow) > Number(upliftHigh)) throw new Error('The low estimate is larger than the high estimate.');
-  const campaign = await createCampaignRecord({ name: name.trim(), deadline, upliftLow, upliftHigh, currency, lang, requirements, projectKey });
+  if (sourceIssueKey && !(/^[A-Z][A-Z0-9_]*-\d+$/.test(sourceIssueKey) && (await canSeeIssue(sourceIssueKey)))) {
+    throw new Error(`Issue ${sourceIssueKey} was not found or you have no access to it.`);
+  }
+  const campaign = await createCampaignRecord({ name: name.trim(), deadline, upliftLow, upliftHigh, currency, lang, requirements, projectKey, sourceIssueKey });
   return { campaignId: campaign.id };
 });
 
@@ -110,6 +107,7 @@ resolver.define('getDashboard', async ({ payload }) => {
     const point = {
       aKey, location: loc.name, region: loc.region, status: a.status, causeCode: a.causeCode,
       causeHQ: a.causeCode ? isHQCause(a.causeCode) : null, exposure, issueKey: a.issueKey,
+      waitingForLocation: canSubmitProof(a.status), remindedAt: a.remindedAt || null,
     };
     if (!canManage) return point;
     // A link is the right to submit for the location, and the contact is personal data: admins only.
@@ -130,7 +128,7 @@ resolver.define('getDashboard', async ({ payload }) => {
     linkError,
     campaign: {
       id: campaign.id, name: campaign.name, deadline: campaign.deadline, epicKey: campaign.epicKey,
-      currency: campaign.currency, lang: campaign.lang, demo: campaign.demo,
+      currency: campaign.currency, lang: campaign.lang, demo: campaign.demo, sourceIssueKey: campaign.sourceIssueKey || '',
     },
     kpi: { ...overview.counts, ver: overview.ver, systemicHqCauses: overview.hqClusters.length },
     hqClusters: overview.hqClusters,
@@ -141,6 +139,17 @@ resolver.define('getDashboard', async ({ payload }) => {
 });
 
 /* ---------- Review ---------- */
+
+async function describeDuplicate(match, aKey) {
+  if (!match) return null;
+  const other = await get(match.aKey);
+  if (!other) return null;
+  const [location, campaign] = await Promise.all([get(`location:${other.locationId}`), get(`campaign:${other.campaignId}`)]);
+  return {
+    location: location?.name || other.locationId, campaign: campaign?.name || '', issueKey: other.issueKey,
+    at: match.at, exact: match.exact, sameLocation: match.aKey === aKey,
+  };
+}
 
 /** What the location actually sent: checklist, comment and the photo itself. */
 resolver.define('getEvidence', async ({ payload }) => {
@@ -164,6 +173,7 @@ resolver.define('getEvidence', async ({ payload }) => {
     }
   }
   return {
+    duplicateOf: await describeDuplicate(proof.duplicateOf, payload.aKey),
     found: true, issueKey: assignment.issueKey, results: proof.results || [], comment: proof.comment || '',
     causeCode: proof.causeCode || '', submittedAt: proof.submittedAt, photo, photoError,
   };
@@ -209,6 +219,61 @@ resolver.define('reissueLink', async ({ payload, context }) => {
   await revokeToken(payload.aKey);
   await issueToken(payload.aKey);
   await logEvent(payload.aKey, 'link_reissued', { by: context?.accountId });
+  return { ok: true };
+});
+
+/** Records that HQ reminded the location; the message itself is sent by the person from WhatsApp. */
+resolver.define('markReminded', async ({ payload, context }) => {
+  const { assignment } = await loadAssignmentAsAdmin(payload.aKey);
+  if (!canSubmitProof(assignment.status)) throw new Error('Nothing is expected from this location.');
+  assignment.remindedAt = new Date().toISOString();
+  await set(payload.aKey, assignment);
+  await logEvent(payload.aKey, 'reminded', { by: context?.accountId });
+  return { ok: true };
+});
+
+/* ---------- Issue panel ---------- */
+
+// The issue comes from Forge's context, not from the browser payload.
+const currentIssue = (context) => {
+  const key = context?.extension?.issue?.key;
+  if (!key) throw new Error('Open this from a Jira issue.');
+  return key;
+};
+
+resolver.define('getRollout', async ({ context }) => {
+  const issueKey = currentIssue(context);
+  const linked = [];
+  const attachable = [];
+  for (const { campaign, canManage } of await visibleCampaigns()) {
+    if (campaign.sourceIssueKey === issueKey || campaign.epicKey === issueKey) {
+      const o = await campaignOverview(campaign);
+      linked.push({
+        id: campaign.id, name: campaign.name, deadline: campaign.deadline, ver: o.ver, counts: o.counts,
+        hqClusters: o.hqClusters, canDetach: canManage && campaign.sourceIssueKey === issueKey,
+      });
+    } else if (canManage && !campaign.sourceIssueKey) {
+      attachable.push({ id: campaign.id, name: campaign.name });
+    }
+  }
+  return { issueKey, linked, attachable };
+});
+
+resolver.define('attachRollout', async ({ payload, context }) => {
+  const issueKey = currentIssue(context);
+  const campaign = await loadCampaign(payload.campaignId);
+  await requireProjectAdmin(campaign.projectKey);
+  if (campaign.sourceIssueKey) throw new Error('This campaign is already attached to an issue.');
+  await setSourceIssue(campaign, issueKey);
+  return { ok: true };
+});
+
+resolver.define('detachRollout', async ({ payload, context }) => {
+  const issueKey = currentIssue(context);
+  const campaign = await loadCampaign(payload.campaignId);
+  await requireProjectAdmin(campaign.projectKey);
+  if (campaign.sourceIssueKey !== issueKey) throw new Error('This campaign is not attached to this issue.');
+  await setSourceIssue(campaign, '');
   return { ok: true };
 });
 

@@ -1,5 +1,6 @@
 import { get, assignKey, todayKey } from './store.js';
 import { computeExposure, isHQCause, isVerified } from './campaign.js';
+import { projectAccess } from './authz.js';
 
 /** One read model for the dashboard and the Rovo agent, so they can never disagree. */
 const CHUNK = 20;
@@ -52,4 +53,18 @@ export async function campaignOverview(campaign) {
     hqClusters: Object.entries(hq).map(([code, locations]) => ({ code, count: locations.length, locations })),
     spotReaudit: { sample: passed + failed, passed, failed },
   };
+}
+
+/** Campaigns the current user may see, with what they may do in each. */
+export async function visibleCampaigns() {
+  const byProject = new Map();
+  const out = [];
+  for (const id of await get('campaigns:index', [])) {
+    const campaign = await get(`campaign:${id}`);
+    if (!campaign) continue;
+    if (!byProject.has(campaign.projectKey)) byProject.set(campaign.projectKey, await projectAccess(campaign.projectKey));
+    const access = byProject.get(campaign.projectKey);
+    if (access.canView) out.push({ campaign, ...access });
+  }
+  return out;
 }

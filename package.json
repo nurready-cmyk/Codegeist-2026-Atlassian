@@ -4,7 +4,7 @@
   "private": true,
   "description": "Wavefront — контроль внедрения решений в распределённых сетях точек (Codegeist 2026)",
   "scripts": {
-    "build": "esbuild static/ui.js --bundle --format=iife --outfile=static/app/main.js",
+    "build": "esbuild static/ui.js --bundle --format=iife --outfile=static/app/main.js && esbuild static/panel.js --bundle --format=iife --outfile=static/panel/main.js",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {

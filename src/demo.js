@@ -12,6 +12,7 @@ import { DEMO_PHOTO_BASE64 } from './demoPhoto.js';
  */
 const TEXT = {
   en: {
+    release: 'DEMO: Release - register update with winter menu prices',
     name: 'DEMO: New winter menu', currency: 'USD', low: 15, high: 30,
     reqs: ['New menu is displayed at the counter', 'Prices are updated in the register', 'Baristas are trained on the new drinks'],
     cities: ['Almaty', 'Astana', 'Shymkent', 'Karaganda', 'Aktobe'],
@@ -19,6 +20,7 @@ const TEXT = {
     pos: 'The register update never arrived', materials: 'No syrups or cups', overload: 'Not enough people on shift', blurry: 'The photo is unreadable, please send again',
   },
   ru: {
+    release: 'ДЕМО: Релиз — обновление кассы с ценами зимнего меню',
     name: 'ДЕМО: Новое зимнее меню', currency: 'KZT', low: 3000, high: 6000,
     reqs: ['Новое меню вывешено на витрине', 'Цены в кассе обновлены', 'Бариста обучены новым напиткам'],
     cities: ['Алматы', 'Астана', 'Шымкент', 'Караганда', 'Актобе'],
@@ -39,7 +41,9 @@ export async function startDemo(projectKey, lang) {
     await pushIndex('locations:index', id);
     locationIds.push(id);
   }
+  const sourceIssueKey = await createIssue(projectKey, x.release, x.release, ['wavefront-demo']);
   const campaign = await createCampaignRecord({
+    sourceIssueKey,
     name: x.name, deadline: todayKey(new Date(Date.now() - 5 * 864e5)), upliftLow: x.low, upliftHigh: x.high,
     currency: x.currency, lang: L, requirements: x.reqs.map((label) => ({ label })), projectKey, demo: true,
   });
@@ -104,6 +108,8 @@ export async function finishDemo(campaignId) {
     const { a, record } = await apply(i, { status: 'submitted', causeCode, submittedAt: ago(1) }, { causeCode, comment });
     await routeCause(campaign, a, record);
   }
+  // One sample warning so the reviewer sees what a reused photo looks like.
+  await set(`proof:${key(8)}`, { ...(await get(`proof:${key(8)}`)), duplicateOf: { aKey: key(7), at: ago(1), exact: true } });
   await apply(11, { status: 'rejected', submittedAt: ago(2), rejectNote: x.blurry });
 
   await set(`campaign:${campaignId}`, { ...campaign, demoSeeded: true });

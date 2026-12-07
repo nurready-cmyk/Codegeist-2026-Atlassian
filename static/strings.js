@@ -3,6 +3,9 @@ export const UI = {
   en: {
     u_run_reaudit: 'Run re-audit now', u_setup: 'New campaign', u_ver: 'Verified Execution Rate: proof accepted by a reviewer',
     u_empty_title: 'Did the decision actually reach every location?', u_empty_text: 'Wavefront collects photo proof from each location without a login, routes blockers to whoever can fix them, and re-checks a random sample a week later.',
+    u_source: 'Jira issue that shipped the change (optional)', u_shipped_in: 'Rollout of', u_waiting: 'Waiting for the location', u_no_waiting: 'No location owes a proof.', u_remind: 'Remind in WhatsApp', u_reminded: 'reminded',
+    u_dup_exact: 'The same photo file was already sent by', u_dup_similar: 'This photo looks like one already sent by', u_dup_self: 'this location earlier',
+    u_pn_none: 'No rollout is attached to this issue.', u_pn_reached: 'Reached', u_pn_of: 'of', u_pn_locations: 'locations (accepted proof)', u_pn_attach: 'Attach campaign', u_pn_detach: 'Detach', u_pn_more: 'Review proof in Apps → Wavefront.',
     u_load_demo: 'Load demo data', u_own_campaign: 'Create my own campaign', u_step_locations: '1. Import locations', u_csv_hint: 'One per line: name; region; WhatsApp number (optional)',
     u_import: 'Import', u_step_campaign: '2. Create a campaign', u_name: 'Decision to roll out', u_deadline: 'Deadline', u_project: 'Jira project key', u_currency: 'Currency',
     u_low: 'Effect per day per location, low', u_high: 'Effect per day per location, high', u_reqs: 'Requirements, one per line', u_pick_locations: 'Locations', u_create: 'Create campaign',
@@ -23,6 +26,9 @@ export const UI = {
   ru: {
     u_run_reaudit: 'Запустить ре-аудит', u_setup: 'Новая кампания', u_ver: 'Verified Execution Rate: доказательство принято проверяющим',
     u_empty_title: 'Дошло ли решение до каждой точки?', u_empty_text: 'Wavefront собирает фото-доказательства с точек без логина, направляет причины срыва тем, кто может их устранить, и через неделю перепроверяет случайную выборку.',
+    u_source: 'Задача Jira, которая выпустила изменение (необязательно)', u_shipped_in: 'Внедрение задачи', u_waiting: 'Ждём точку', u_no_waiting: 'Никто не должен подтверждение.', u_remind: 'Напомнить в WhatsApp', u_reminded: 'напомнили',
+    u_dup_exact: 'Этот же файл фото уже присылала точка', u_dup_similar: 'Фото похоже на уже присланное точкой', u_dup_self: 'эта же точка раньше',
+    u_pn_none: 'К этой задаче не привязано внедрение.', u_pn_reached: 'Дошло до', u_pn_of: 'из', u_pn_locations: 'точек (принятые доказательства)', u_pn_attach: 'Привязать кампанию', u_pn_detach: 'Отвязать', u_pn_more: 'Проверка фото: Apps → Wavefront.',
     u_load_demo: 'Загрузить демо-данные', u_own_campaign: 'Создать свою кампанию', u_step_locations: '1. Импорт точек', u_csv_hint: 'По строке на точку: название; регион; номер WhatsApp (необязательно)',
     u_import: 'Импортировать', u_step_campaign: '2. Новая кампания', u_name: 'Какое решение внедряем', u_deadline: 'Дедлайн', u_project: 'Ключ проекта Jira', u_currency: 'Валюта',
     u_low: 'Эффект в день на точку, от', u_high: 'Эффект в день на точку, до', u_reqs: 'Требования, по одному в строке', u_pick_locations: 'Точки', u_create: 'Создать кампанию',

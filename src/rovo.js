@@ -1,6 +1,4 @@
-import { get } from './store.js';
-import { campaignOverview } from './overview.js';
-import { projectAccess } from './authz.js';
+import { campaignOverview, visibleCampaigns } from './overview.js';
 import { causeLabel } from './i18n.js';
 import { isVerified } from './campaign.js';
 
@@ -8,14 +6,7 @@ import { isVerified } from './campaign.js';
  * Read-only actions of the Rovo agent. Same permissions as the dashboard.
  * Proof links, contacts and tokens are never selected here, so they cannot leak through the model.
  */
-async function visibleCampaigns() {
-  const out = [];
-  for (const id of await get('campaigns:index', [])) {
-    const c = await get(`campaign:${id}`);
-    if (c && (await projectAccess(c.projectKey)).canView) out.push(c);
-  }
-  return out;
-}
+const campaignsOfUser = async () => (await visibleCampaigns()).map((v) => v.campaign);
 
 async function summarize(campaign, topN = 0) {
   const o = await campaignOverview(campaign);
@@ -28,7 +19,7 @@ async function summarize(campaign, topN = 0) {
       exposureDays: exposure.days, exposureLow: exposure.low, exposureHigh: exposure.high,
     }));
   return {
-    campaignId: campaign.id, name: campaign.name, deadline: campaign.deadline, epicKey: campaign.epicKey,
+    campaignId: campaign.id, name: campaign.name, deadline: campaign.deadline, epicKey: campaign.epicKey, shippedIssueKey: campaign.sourceIssueKey || null,
     currency: campaign.currency, verifiedExecutionRate: o.ver, counts: o.counts,
     systemicHqFailures: o.hqClusters.map((c) => ({ cause: causeLabel('en', c.code), affectedLocations: c.count, locations: c.locations })),
     spotReaudit: { ...o.spotReaudit, note: 'Actual results of a random sample from the last 14 days. Do not extrapolate to the whole network.' },
@@ -38,7 +29,7 @@ async function summarize(campaign, topN = 0) {
 }
 
 export async function listCampaigns() {
-  const campaigns = await visibleCampaigns();
+  const campaigns = await campaignsOfUser();
   if (!campaigns.length) return { campaigns: [], note: 'No campaigns are visible to this user. Create one in Apps → Wavefront.' };
   const out = [];
   for (const c of campaigns) out.push(await summarize(c));
@@ -47,9 +38,9 @@ export async function listCampaigns() {
 
 export async function campaignDetail(payload = {}) {
   const wanted = String(payload.campaignId || '').trim();
-  const campaigns = await visibleCampaigns();
+  const campaigns = await campaignsOfUser();
   const campaign = wanted
-    ? campaigns.find((c) => c.id === wanted || c.name.toLowerCase().includes(wanted.toLowerCase()))
+    ? campaigns.find((c) => c.id === wanted || [c.sourceIssueKey, c.epicKey].includes(wanted.toUpperCase()) || c.name.toLowerCase().includes(wanted.toLowerCase()))
     : campaigns.at(-1);
   if (!campaign) {
     return {

@@ -79,6 +79,27 @@ if (f) {
   const preview = document.getElementById('preview');
   const status = document.getElementById('status');
   let compressed = '';
+  let fingerprint = '';
+
+  // Difference hash of the picture: survives resizing and re-compression.
+  function fingerprintOf(source) {
+    const c = document.createElement('canvas');
+    c.width = 17; c.height = 16;
+    const x = c.getContext('2d');
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(source, 0, 0, 17, 16);
+    const d = x.getImageData(0, 0, 17, 16).data;
+    const gray = (i) => (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
+    let hex = '', nibble = 0, n = 0;
+    for (let row = 0; row < 16; row++) {
+      for (let col = 0; col < 16; col++) {
+        const i = (row * 17 + col) * 4;
+        nibble = (nibble << 1) | (gray(i) > gray(i + 4) + 2 ? 1 : 0);
+        if (++n % 4 === 0) { hex += nibble.toString(16); nibble = 0; }
+      }
+    }
+    return hex;
+  }
   const fail = (text) => { const d = document.createElement('div'); d.className = 'err'; d.textContent = text; status.replaceChildren(d); };
 
   function compress(file) {
@@ -92,6 +113,7 @@ if (f) {
         c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         URL.revokeObjectURL(url);
+        fingerprint = fingerprintOf(c);
         resolve(c.toDataURL('image/jpeg', 0.7));
       };
       img.onerror = reject;
@@ -121,7 +143,7 @@ if (f) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           submissionId: crypto.randomUUID(), results, causeCode: fd.get('cause'),
-          comment: fd.get('comment') || '', photoBase64: compressed.split(',')[1],
+          comment: fd.get('comment') || '', photoBase64: compressed.split(',')[1], fingerprint,
         }),
       });
       const data = await res.json();

@@ -250,3 +250,72 @@ test('a location sees why its proof was sent back', async () => {
   assert.ok(page.includes('sent this back'));
   assert.ok(page.includes('Show the &lt;register&gt;'));
 });
+
+test('a reused photo is flagged for the reviewer, and never blocks the proof', async () => {
+  const { similarPrints, matchPhoto } = await import('../src/photoMatch.js');
+  const print = 'f0'.repeat(32);
+  const near = 'f1' + 'f0'.repeat(31);
+  assert.ok(similarPrints(print, near));
+  assert.ok(!similarPrints(print, '0f'.repeat(32)));
+
+  await set('photos:DUP', []);
+  const bytes = (n) => Buffer.from([0xff, 0xd8, 0xff, n]);
+  assert.equal(await matchPhoto('DUP', { bytes: bytes(1), fingerprint: print, aKey: 'a' }), null);
+  assert.equal((await matchPhoto('DUP', { bytes: bytes(1), fingerprint: '', aKey: 'b' })).exact, true);
+  const similar = await matchPhoto('DUP', { bytes: bytes(2), fingerprint: near, aKey: 'c' });
+  assert.deepEqual([similar.aKey, similar.exact], ['a', false]);
+  assert.equal(await matchPhoto('DUP', { bytes: bytes(3), fingerprint: '0'.repeat(64), aKey: 'd' }), null); // flat picture
+  assert.equal(await matchPhoto('DUP', { bytes: bytes(4), fingerprint: 'nonsense', aKey: 'e' }), null);
+});
+
+const onIssue = (key, functionKey, payload = {}) =>
+  resolver({ call: { functionKey, payload }, context: { extension: { issue: { key } } } }, { principal: { accountId: 'user-1' } });
+
+test('issue panel: attach, see how far the change got, rights enforced, issue taken from Forge context', async () => {
+  const { campaign, aKey, token } = await campaignWithPoint();
+  const before = await onIssue('REL-1', 'getRollout', { issueKey: 'OTHER-9' });
+  assert.deepEqual([before.issueKey, before.linked.length, before.attachable.length], ['REL-1', 0, 1]);
+
+  jira.granted = VIEWER;
+  assert.deepEqual((await onIssue('REL-1', 'getRollout')).attachable, []);
+  await assert.rejects(onIssue('REL-1', 'attachRollout', { campaignId: campaign.id }), /Not allowed/);
+
+  jira.granted = ADMIN;
+  await onIssue('REL-1', 'attachRollout', { campaignId: campaign.id });
+  await assert.rejects(onIssue('REL-2', 'attachRollout', { campaignId: campaign.id }), /already attached/);
+  await post(token);
+  await invoke('verifyProof', { aKey, decision: 'accept' });
+  const [rollout] = (await onIssue('REL-1', 'getRollout')).linked;
+  assert.deepEqual([rollout.ver, rollout.counts.verified, rollout.counts.total, rollout.canDetach], [100, 1, 1, true]);
+
+  await assert.rejects(onIssue('REL-2', 'detachRollout', { campaignId: campaign.id }), /not attached/);
+  await onIssue('REL-1', 'detachRollout', { campaignId: campaign.id });
+  assert.equal((await onIssue('REL-1', 'getRollout')).linked.length, 0);
+
+  jira.granted = [];
+  const hidden = await onIssue(campaign.epicKey, 'getRollout');
+  assert.deepEqual([hidden.linked, hidden.attachable], [[], []]);
+});
+
+test('reminder is recorded only while the location owes a proof, by a project admin', async () => {
+  const { aKey, token } = await campaignWithPoint();
+  jira.granted = VIEWER;
+  await assert.rejects(invoke('markReminded', { aKey }), /Not allowed/);
+  jira.granted = PROJECT_ADMIN;
+  await invoke('markReminded', { aKey });
+  assert.ok((await get(aKey)).remindedAt);
+  await post(token);
+  await assert.rejects(invoke('markReminded', { aKey }), /Nothing is expected/);
+});
+
+test('the same photo sent by two locations reaches the reviewer as a warning', async () => {
+  await set('photos:WF', []);
+  const first = await campaignWithPoint();
+  await post(first.token);
+  const second = await campaignWithPoint();
+  await set('campaigns:index', [first.campaign.id, second.campaign.id]);
+  assert.equal((await post(second.token)).statusCode, 200);
+  const evidence = await invoke('getEvidence', { aKey: second.aKey });
+  assert.deepEqual([evidence.duplicateOf.exact, evidence.duplicateOf.sameLocation], [true, false]);
+  assert.match(evidence.duplicateOf.location, /^Точка /);
+});

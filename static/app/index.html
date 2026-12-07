@@ -48,6 +48,7 @@
   .proof .photo img { max-width:100%; max-height:190px; cursor:zoom-in; }
   .proof .body { padding:12px; display:flex; flex-direction:column; gap:6px; flex:1; }
   .check { font-size:13px; } .check.no { color:#ffaaa5; }
+  .dup { border:1px solid var(--warn); color:var(--warn); border-radius:8px; padding:6px 9px; font-size:12px; }
   .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:auto; padding-top:6px; }
   .reason { width:100%; }
   #zoom { position:fixed; inset:0; background:rgba(0,0,0,.88); display:none; align-items:center; justify-content:center; z-index:20; cursor:zoom-out; }
@@ -95,6 +96,7 @@
       <label><span data-i="u_name"></span><input id="cName" /></label>
       <label><span data-i="u_deadline"></span><input id="cDeadline" type="date" /></label>
       <label><span data-i="u_project"></span><input id="cProject" placeholder="WF" /></label>
+      <label><span data-i="u_source"></span><input id="cSource" placeholder="WF-1" /></label>
       <label><span data-i="u_currency"></span><select id="cCurrency"></select></label>
       <label><span data-i="u_low"></span><input id="cLow" type="number" min="0" /></label>
       <label><span data-i="u_high"></span><input id="cHigh" type="number" min="0" /></label>
@@ -112,6 +114,7 @@
   </section>
 
   <section id="dash" hidden>
+    <div id="sourceLine" class="card" hidden></div>
     <div class="hero">
       <div class="card ring">
         <svg width="130" height="130" viewBox="0 0 120 120" role="img">
@@ -125,6 +128,7 @@
     </div>
     <div class="card"><h3 data-i="u_network"></h3><div class="grid" id="grid"></div><div class="legend" id="legend"></div></div>
     <div class="card"><h3 data-i="u_review"></h3><div class="dim" data-i="u_review_hint"></div><div class="proofs" id="verify"></div></div>
+    <div class="card"><h3 data-i="u_waiting"></h3><div id="waiting"></div></div>
     <div class="row">
       <div>
         <div class="card"><h3 data-i="u_systemic"></h3><div id="sysList"></div></div>

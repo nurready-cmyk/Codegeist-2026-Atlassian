@@ -23,12 +23,18 @@ blockers never reach the team that can remove them, and "done" is taken on faith
 
 ## What it does
 
+- **Shipped is not delivered.** Attach a campaign to the release task or any Jira issue that
+  shipped the change. The issue shows how many locations it actually reached and what blocks
+  the rest.
 - **Campaigns as Jira work.** A decision, a deadline, a checklist and an expected effect per
   day per location. Wavefront opens an epic and one task per location.
 - **Proof from any phone, no login.** Each location has a personal link, sent with one tap
   in WhatsApp. Checklist, reason if something is not done, photo.
 - **Review against evidence.** The reviewer sees the photo next to the checklist, then
   accepts or sends it back; the location sees the reason on the same link.
+- **Reused photos are flagged.** A forwarded or resized copy of an earlier photo raises a
+  warning for the reviewer.
+- **Silent locations get reminded** with one tap in WhatsApp.
 - **Blockers get routed.** The same head office cause from many locations becomes one task,
   not many disconnected tickets.
 - **Fix-first queue.** Ranked by estimated exposure (days overdue × effect per day), always
@@ -40,7 +46,7 @@ blockers never reach the team that can remove them, and "done" is taken on faith
 
 ## How we built it
 
-- **Custom UI global page** for head office, English and Russian.
+- **Custom UI global page** for head office and an **issue context panel**, English and Russian.
 - **Web trigger** for the public mobile form: random expiring tokens that can be revoked,
   rate limit, image signature check, protection against double submission.
 - **Forge KVS** for campaigns, assignments and tokens. Photos stay in Jira as attachments.
@@ -72,7 +78,7 @@ back-office software: one link, one screen, one photo.
 ## What's next
 
 - Locations in Kazakh and other languages.
-- Reminders to silent locations.
+- Automatic scheduled reminders.
 - Marketplace listing.
 
 ---
@@ -85,6 +91,7 @@ types and the `Relates` link type.
 1. Install with the installation link.
 2. Open **Apps → Wavefront**, allow access if asked.
 3. Enter the project key and press **Load demo data**.
-4. Follow "Try it" in the README.
-5. For the agent, open Rovo chat, choose **Wavefront Analyst** and ask
+4. Open the demo release task (button **Rollout of …**) and its **Wavefront rollout** panel.
+5. Follow "Try it" in the README.
+6. For the agent, open Rovo chat, choose **Wavefront Analyst** and ask
    "How is the current rollout campaign doing?"

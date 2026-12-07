@@ -34,7 +34,7 @@ export function computeExposure(campaign, assignment, now = new Date()) {
 }
 
 /** Creates the epic and the campaign record. Locations are added afterwards in batches. */
-export async function createCampaignRecord({ name, deadline, upliftLow, upliftHigh, currency, lang, requirements, projectKey, demo = false }) {
+export async function createCampaignRecord({ name, deadline, upliftLow, upliftHigh, currency, lang, requirements, projectKey, sourceIssueKey = '', demo = false }) {
   const L = pickLang(lang);
   const cur = CURRENCIES.includes(currency) ? currency : 'USD';
   const low = Number(upliftLow) || 0;
@@ -50,7 +50,15 @@ export async function createCampaignRecord({ name, deadline, upliftLow, upliftHi
   };
   await set(`campaign:${campaign.id}`, campaign);
   await pushIndex('campaigns:index', campaign.id);
+  if (sourceIssueKey) await setSourceIssue(campaign, sourceIssueKey);
   return campaign;
+}
+
+/** The Jira issue that shipped the change (a release task, a POS update). Its panel shows how far it got. */
+export async function setSourceIssue(campaign, issueKey) {
+  campaign.sourceIssueKey = issueKey || '';
+  await set(`campaign:${campaign.id}`, campaign);
+  if (issueKey) await linkIssues(campaign.epicKey, issueKey, 'Relates').catch((e) => console.error('source link failed', e));
 }
 
 export async function issueToken(aKey) {

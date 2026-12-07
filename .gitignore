@@ -3,3 +3,4 @@ node_modules/
 *.log
 # генерируется командой `npm run build`
 static/app/main.js
+static/panel/main.js

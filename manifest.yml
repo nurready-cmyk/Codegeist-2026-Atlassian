@@ -7,6 +7,15 @@ modules:
       resolver:
         function: fn-api
 
+  # Панель на задаче: дошло ли то, что выпустили, до точек
+  jira:issueContext:
+    - key: wavefront-rollout
+      resource: rollout-panel
+      resolver:
+        function: fn-api
+      title: Wavefront rollout
+      label: Wavefront rollout
+
   # Rovo-агент «Wavefront Analyst»: отвечает на вопросы о ходе внедрения.
   # Только чтение; права проверяются внутри действий (projectAccess, fail closed).
   rovo:agent:
@@ -36,8 +45,8 @@ modules:
       function: fn-rovo-campaign-detail
       inputs:
         campaignId:
-          title: Campaign ID or name
-          description: Wavefront campaign id (e.g. "c1733...") or part of its name. If omitted, the most recent campaign is used.
+          title: Campaign ID, name or Jira issue key
+          description: Wavefront campaign id (e.g. "c1733...") part of its name, or the key of the issue that shipped the change. If omitted, the most recent campaign is used.
           required: false
           type: string
 
@@ -67,6 +76,8 @@ modules:
   resource:
     - key: dashboard
       path: static/app
+    - key: rollout-panel
+      path: static/panel
     - key: agent-prompts
       path: prompts
 

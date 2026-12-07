@@ -92,6 +92,16 @@ function render() {
     </div>`).join('') || none('u_no_review');
   loadEvidence(waiting);
 
+  const source = d.campaign.sourceIssueKey;
+  $('sourceLine').hidden = !source;
+  $('sourceLine').innerHTML = source ? `${u('u_shipped_in')} <button class="small" data-act="issue" data-issue="${esc(source)}">${esc(source)}</button>` : '';
+
+  $('waiting').innerHTML = d.points.filter((p) => p.waitingForLocation).sort((x, y) => y.exposure.high - x.exposure.high).map((p) => `
+    <div class="item" data-card="${esc(p.aKey)}" style="flex-wrap:wrap;align-items:center">
+      <span>${esc(p.location)} <span class="dim">${esc(t(lang, `st_${p.status}`))}${p.remindedAt ? ` · ${u('u_reminded')} ${esc(p.remindedAt.slice(0, 10))}` : ''}</span></span>
+      ${p.proofUrl ? `<button class="small" data-act="remind">${u('u_remind')}</button>` : ''}
+    </div>`).join('') || none('u_no_waiting');
+
   $('sysList').innerHTML = d.hqClusters.map((c) => `
     <div class="item"><span><b>${esc(causeLabel(lang, c.code))}</b><br/><span class="dim">${esc(c.locations.join(', '))}</span></span>
       <span class="tag hq">${u('u_points')}: ${c.count}</span></div>`).join('') || none('u_no_systemic');
@@ -151,7 +161,8 @@ async function showEvidence(aKey) {
   const el = card(aKey);
   if (!el) return;
   el.querySelector('.photo').innerHTML = e.photo ? `<img data-act="zoom" alt="proof" src="${esc(e.photo)}" />` : u(e.photoError ? 'u_photo_failed' : 'u_no_photo');
-  el.querySelector('.detail').innerHTML = (e.results || []).map((r) => `<div class="check ${r.done ? '' : 'no'}">${r.done ? '✓' : '✗'} ${esc(r.label)}</div>`).join('')
+  const dup = e.duplicateOf;
+  el.querySelector('.detail').innerHTML = (dup ? `<div class="dup">⚠ ${u(dup.exact ? 'u_dup_exact' : 'u_dup_similar')} ${esc(dup.sameLocation ? u('u_dup_self') : dup.location)} (${esc(dup.at.slice(0, 10))}) <button class="small" data-act="issue" data-issue="${esc(dup.issueKey)}">${esc(dup.issueKey)}</button></div>` : '') + (e.results || []).map((r) => `<div class="check ${r.done ? '' : 'no'}">${r.done ? '✓' : '✗'} ${esc(r.label)}</div>`).join('')
     + (e.comment ? `<div class="dim">“${esc(e.comment)}”</div>` : '');
 }
 
@@ -188,7 +199,7 @@ async function createCampaign() {
     const { campaignId } = await invoke('createCampaign', {
       name: $('cName').value, deadline: $('cDeadline').value, projectKey: $('cProject').value.trim(),
       upliftLow: $('cLow').value, upliftHigh: $('cHigh').value, currency: $('cCurrency').value, lang,
-      requirementsText: $('cReqs').value,
+      requirementsText: $('cReqs').value, sourceIssueKey: $('cSource').value,
     });
     pending = { campaignId, ids };
   }
@@ -238,6 +249,14 @@ const ACTIONS = {
     const p = dash.points.find((x) => x.aKey === aKey);
     const text = `${t(dash.campaign.lang, 'p_title')}: ${dash.campaign.name} — ${p.location}. ${p.proofUrl}`;
     return router.open(`https://wa.me/${p.waNumber || ''}?text=${encodeURIComponent(text)}`);
+  },
+  remind: async (b, aKey) => {
+    const p = dash.points.find((x) => x.aKey === aKey);
+    const L = dash.campaign.lang;
+    const text = `${t(L, 'm_remind')}: ${dash.campaign.name} — ${p.location}. ${t(L, 'p_due')}: ${dash.campaign.deadline}. ${p.proofUrl}`;
+    await router.open(`https://wa.me/${p.waNumber || ''}?text=${encodeURIComponent(text)}`);
+    await invoke('markReminded', { aKey });
+    await loadDash();
   },
   revoke: async (b, aKey) => { await invoke('revokeLink', { aKey }); await loadDash(); },
   reissue: async (b, aKey) => { await invoke('reissueLink', { aKey }); await loadDash(); },

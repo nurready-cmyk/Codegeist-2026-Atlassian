@@ -3,6 +3,7 @@ import { attachPhoto } from './jira.js';
 import { routeCause, canSubmitProof, CAUSE_CODES } from './campaign.js';
 import { renderProofPage } from './proofPage.js';
 import { isValidImage, rateLimit } from './validate.js';
+import { matchPhoto } from './photoMatch.js';
 import { t, pickLang, LANGS } from './i18n.js';
 
 /**
@@ -63,7 +64,7 @@ async function submitProof(token, event, requested) {
   } catch {
     return json(400, { error: 'invalid json' });
   }
-  const { submissionId, results = [], causeCode = '', comment = '', photoBase64 = '' } = payload;
+  const { submissionId, results = [], causeCode = '', comment = '', photoBase64 = '', fingerprint = '' } = payload;
   if (!submissionId || typeof submissionId !== 'string' || submissionId.length > 64) {
     return json(400, { error: 'submissionId required' });
   }
@@ -93,7 +94,10 @@ async function submitProof(token, event, requested) {
 
   // Keep only the campaign's own requirement labels: the body comes from the public internet.
   const checked = (campaign.requirements || []).map((r, i) => ({ label: r.label, done: Boolean(results[i]?.done) }));
+  const duplicateOf = await matchPhoto(campaign.projectKey, { bytes, fingerprint, aKey: tok.assignmentKey })
+    .catch((e) => { console.error('photo check failed', e); return null; }); // never blocks a proof
   const proof = {
+    duplicateOf,
     submissionId, attachmentIds: attachmentId ? [attachmentId] : [], results: checked, causeCode,
     comment: String(comment).slice(0, 500), submittedAt: new Date().toISOString(),
   };
