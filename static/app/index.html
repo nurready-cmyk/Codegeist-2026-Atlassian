@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Wavefront</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 -apple-system,'Segoe UI',Roboto,sans-serif; background:#101418; color:#e8eaed; }
+  header { display:flex; gap:12px; align-items:center; padding:14px 20px; border-bottom:1px solid #262d36; }
+  header h1 { font-size:16px; margin:0; }
+  select,input,textarea,button { font:inherit; background:#0d1116; color:#e8eaed; border:1px solid #333c47; border-radius:8px; padding:8px 10px; }
+  button { background:#3ddc97; color:#06251a; border:none; font-weight:700; cursor:pointer; }
+  button.ghost { background:#171c22; color:#e8eaed; border:1px solid #333c47; }
+  main { padding:20px; max-width:1200px; margin:0 auto; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:20px; }
+  .kpi { background:#171c22; border:1px solid #262d36; border-radius:12px; padding:14px; }
+  .kpi .n { font-size:28px; font-weight:800; }
+  .kpi .l { color:#9aa3ad; font-size:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,22px); gap:6px; margin:10px 0 20px; }
+  .sq { width:22px; height:22px; border-radius:6px; background:#333c47; }
+  .sq.assigned{background:#333c47}.sq.submitted{background:#e8b93e}.sq.verified{background:#3ddc97}
+  .sq.rejected{background:#e0655f}.sq.reaudit_pending{background:#58a6ff}.sq.reaudit_passed{background:#2ea043}.sq.reaudit_failed{background:#f85149}
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  @media (max-width:900px){ .row{grid-template-columns:1fr} }
+  .card { background:#171c22; border:1px solid #262d36; border-radius:12px; padding:16px; margin-bottom:14px; }
+  .card h3 { margin:0 0 10px; font-size:14px; }
+  .qitem { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid #262d36; font-size:13px; }
+  .qitem:last-child{border-bottom:none}
+  .tag { padding:2px 8px; border-radius:20px; font-size:11px; font-weight:700; }
+  .tag.hq{background:#3d2f5b;color:#d0bfff}.tag.store{background:#12324a;color:#8ec9ff}
+  .money{color:#e8b93e;font-weight:700;white-space:nowrap}
+  .disc{color:#9aa3ad;font-size:11px;margin-top:8px}
+  .sys{background:#1a2230;border-left:3px solid #d0bfff}
+  a{color:#58a6ff}
+  .links{font-size:12px;word-break:break-all;color:#9aa3ad}
+  details{margin-top:10px}
+  summary{cursor:pointer;color:#9aa3ad}
+</style>
+</head>
+<body>
+<header>
+  <h1>Wavefront · Контроль внедрения</h1>
+  <select id="campaignSelect"></select>
+  <button class="ghost" id="btnReaudit">Запустить ре-аудит сейчас</button>
+  <button class="ghost" id="btnSetup">Настройка</button>
+</header>
+<main>
+  <div id="setup" class="card" style="display:none">
+    <h3>Настройка (один раз)</h3>
+    <p class="disc">1) Выполните <code>forge webtrigger</code> и вставьте URL: <input id="wtUrl" style="width:60%" placeholder="https://.../forge/webtrigger/proof"/> <button class="ghost" id="saveWt">Сохранить</button></p>
+    <p class="disc">2) Импорт точек (строка = название;регион;контакт):</p>
+    <textarea id="csv" rows="4" style="width:100%"></textarea>
+    <button class="ghost" id="importBtn">Импортировать</button>
+    <h3 style="margin-top:16px">Новая кампания</h3>
+    <input id="cName" placeholder="Название (напр. «Новое зимнее меню»)" style="width:100%;margin-bottom:6px"/>
+    <input id="cDeadline" type="date" /> <input id="cProject" placeholder="Ключ проекта Jira (напр. WF)" style="width:220px"/>
+    <input id="cLow" type="number" placeholder="Эффект от, ₸/день/точка" style="width:200px"/> <input id="cHigh" type="number" placeholder="до" style="width:80px"/>
+    <textarea id="cReqs" rows="3" style="width:100%;margin-top:6px" placeholder="Требования (каждое с новой строки):&#10;Новое меню вывешено&#10;Цены в кассе обновлены&#10;Персонал обучен"></textarea>
+    <div id="locPick" class="disc" style="margin:8px 0"></div>
+    <button id="createBtn">Создать кампанию</button>
+    <div id="setupMsg" class="disc"></div>
+  </div>
+  <div id="dash" style="display:none">
+    <div class="kpis" id="kpis"></div>
+    <div class="card"><h3>Сеть точек <span class="disc">зелёный=проверено · жёлтый=на проверке · красный=отклонено/срыв ре-аудита · синий=ре-аудит</span></h3><div class="grid" id="grid"></div></div>
+    <div class="row">
+      <div>
+        <div class="card sys" id="sysCard"><h3>Системные сбои головного офиса</h3><div id="sysList"></div></div>
+        <div class="card"><h3>Очередь: что чинить первым (по расчётной экспозиции)</h3><div id="queue"></div><div class="disc" id="expDisc"></div></div>
+      </div>
+      <div>
+        <div class="card"><h3>Достоверность «выполнено» (выборочный ре-аудит)</h3><div id="trust"></div></div>
+        <div class="card"><h3>Проверка доказательств</h3><div id="verify"></div></div>
+        <div class="card"><h3>Ссылки для точек (отправить в WhatsApp)</h3><div id="links" class="links"></div></div>
+      </div>
+    </div>
+  </div>
+  <div id="empty">Создайте кампанию в разделе «Настройка».</div>
+</main>
+<script src="./bridge.js"></script>
+<script src="./main.js"></script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+import api, { route } from '@forge/api';
+
+/** Все операции с Jira — от имени приложения (asApp). Скоупы: read:jira-work, write:jira-work. */
+
+export async function createEpic(projectKey, name, description) {
+  const res = await api.asApp().requestJira(route`/rest/api/3/issue`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fields: {
+        project: { key: projectKey },
+        issuetype: { name: 'Epic' },
+        summary: name,
+        description: textToAdf(description),
+      },
+    }),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(`createEpic failed: ${res.status} ${JSON.stringify(body)}`);
+  return body.key;
+}
+
+export async function createIssue(projectKey, summary, description, labels = []) {
+  const res = await api.asApp().requestJira(route`/rest/api/3/issue`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fields: {
+        project: { key: projectKey },
+        issuetype: { name: 'Task' },
+        summary,
+        description: textToAdf(description),
+        labels,
+      },
+    }),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(`createIssue failed: ${res.status} ${JSON.stringify(body)}`);
+  return body.key;
+}
+
+export async function linkIssues(inwardKey, outwardKey, linkType = 'Relates') {
+  const res = await api.asApp().requestJira(route`/rest/api/3/issueLink`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      type: { name: linkType },
+      inwardIssue: { key: inwardKey },
+      outwardIssue: { key: outwardKey },
+    }),
+  });
+  if (!res.ok) throw new Error(`linkIssues failed: ${res.status} ${await res.text()}`);
+}
+
+export async function addComment(issueKey, text) {
+  const res = await api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}/comment`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ body: textToAdf(text) }),
+  });
+  if (!res.ok) throw new Error(`addComment failed: ${res.status} ${await res.text()}`);
+}
+
+/**
+ * Загрузка фото во вложение задачи.
+ * ТОЧКА ПРОВЕРКИ СПАЙКА (день 1): FormData/Blob в рантайме Forge + заголовок X-Atlassian-Token.
+ * Если FormData не пройдёт — запасной путь: собрать multipart тело вручную через Buffer и boundary.
+ */
+export async function attachPhoto(issueKey, bytes, filename) {
+  const form = new FormData();
+  form.append('file', new Blob([bytes], { type: 'image/jpeg' }), filename);
+  const res = await api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}/attachments`, {
+    method: 'POST',
+    headers: { 'X-Atlassian-Token': 'no-check' },
+    body: form,
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(`attachPhoto failed: ${res.status} ${JSON.stringify(body)}`);
+  return Array.isArray(body) ? body[0].id : body.id;
+}
+
+function textToAdf(text) {
+  return {
+    type: 'doc',
+    version: 1,
+    content: String(text).split('\n').map((line) => ({
+      type: 'paragraph',
+      content: line ? [{ type: 'text', text: line }] : [],
+    })),
+  };
+}

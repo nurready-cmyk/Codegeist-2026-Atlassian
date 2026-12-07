@@ -1,0 +1,10 @@
+{
+  "name": "wavefront",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Wavefront — контроль внедрения решений в распределённых сетях точек (Codegeist 2026)",
+  "dependencies": {
+    "@forge/api": "latest",
+    "@forge/resolver": "latest"
+  }
+}

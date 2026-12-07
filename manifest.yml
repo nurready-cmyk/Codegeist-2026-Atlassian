@@ -1,0 +1,38 @@
+modules:
+  # Дашборд руководителя (Custom UI)
+  jira:globalPage:
+    - key: wavefront-dashboard
+      resource: dashboard
+      title: Wavefront
+
+  # Форма доказательства для точек: GET отдаёт HTML-форму, POST принимает результат
+  webtrigger:
+    - key: proof
+      function: fn-proof
+
+  # Ежедневный запуск выборочного повторного аудита
+  scheduledTrigger:
+    - key: reaudit-daily
+      function: fn-reaudit
+      interval: day
+
+  function:
+    - key: fn-proof
+      handler: src/webtrigger.handler
+    - key: fn-reaudit
+      handler: src/reaudit.daily
+    - key: fn-api
+      handler: src/resolver.handler
+
+  resource:
+    - key: dashboard
+      path: static/app
+
+permissions:
+  scopes:
+    - read:jira-work   # чтение задач кампании
+    - write:jira-work  # создание задач на точки, вложения с фото, связанные задачи ЦО, комментарии
+
+app:
+  # Заменяется автоматически после команды: forge register
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000

@@ -1,0 +1,5 @@
+node_modules/
+.env
+*.log
+# генерируется командой из README (копия @forge/bridge)
+static/app/bridge.js

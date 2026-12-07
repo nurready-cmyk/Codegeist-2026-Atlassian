@@ -1,0 +1,96 @@
+import { get, set, logEvent, todayKey } from './store';
+import { createIssue, linkIssues, addComment } from './jira';
+
+/**
+ * Выборочный повторный аудит («цифровой тайный покупатель»).
+ * Через N дней после верификации система создаёт задачу повторной проверки на выборке точек.
+ * Метрика trust decay: «проверено N из M, выборка случайная; вывод не экстраполируется на всю сеть».
+ *
+ * Семантика провала: исходная задача НЕ переоткрывается автоматически.
+ * Создаётся связанная задача + метка reaudit_failed на назначении.
+ */
+
+const REAUDIT_DELAY_DAYS = 7;
+const SAMPLE_RATE = 0.25; // 25% подтверждённых точек — случайная выборка
+
+export async function scheduleReaudit(campaign, assignment, aKey, random = Math.random) {
+  if (random() > SAMPLE_RATE) {
+    await logEvent(aKey, 'reaudit_skipped_sampling');
+    return null;
+  }
+  const date = new Date(Date.now() + REAUDIT_DELAY_DAYS * 86400000);
+  const day = todayKey(date);
+  const recKey = `reaudit:${aKey}:${day}`;
+  await set(recKey, { scheduledFor: date.toISOString(), status: 'pending', resultIssueKey: null, checkedAt: null, outcome: null });
+  const due = await get(`reaudit:due:${day}`, []);
+  due.push(aKey);
+  await set(`reaudit:due:${day}`, due);
+  await logEvent(aKey, 'reaudit_scheduled', { for: date.toISOString() });
+  return recKey;
+}
+
+/** Один и тот же обработчик для daily-триггера и ручной кнопки «запустить сейчас» (честное демо). */
+export async function processDueReaudits() {
+  const processed = [];
+  // Берём сегодня и 7 дней назад — на случай пропущенных запусков триггера.
+  for (let i = 0; i < 8; i++) {
+    const day = todayKey(new Date(Date.now() - i * 86400000));
+    const dueList = await get(`reaudit:due:${day}`, []);
+    for (const aKey of dueList) {
+      const recKey = `reaudit:${aKey}:${day}`;
+      const rec = await get(recKey);
+      if (!rec || rec.status !== 'pending') continue;
+
+      const assignment = await get(aKey);
+      if (!assignment || assignment.status !== 'verified') continue;
+
+      // Идемпотентность: маркер ставим ДО создания задачи.
+      rec.status = 'created';
+      await set(recKey, rec);
+
+      const campaign = await get(`campaign:${assignment.campaignId}`);
+      const issueKey = await createIssue(
+        campaign.projectKey,
+        `[Ре-аудит] ${assignment.locationId} — кампания «${campaign.name}»`,
+        `Повторная проверка подтверждённого внедрения (выборочный аудит).\nТочка: ${assignment.locationId}\nИсходная задача: ${assignment.issueKey}\nПроверить: результат на месте соответствует подтверждению.`,
+        ['wavefront-reaudit', `campaign-${assignment.campaignId}`]
+      );
+      await linkIssues(issueKey, assignment.issueKey, 'Relates');
+      rec.resultIssueKey = issueKey;
+      await set(recKey, rec);
+
+      assignment.status = 'reaudit_pending';
+      await set(aKey, assignment);
+      await logEvent(aKey, 'reaudit_created', { issueKey });
+      processed.push({ aKey, issueKey });
+    }
+  }
+  return processed;
+}
+
+/** Результат ре-аудаита фиксирует проверяющий с дашборда. */
+export async function closeReaudit(aKey, day, outcome, note, accountId) {
+  const recKey = `reaudit:${aKey}:${day}`;
+  const rec = await get(recKey);
+  if (!rec || rec.status !== 'created') throw new Error('reaudit not found or already closed');
+  rec.status = 'closed';
+  rec.outcome = outcome; // 'passed' | 'failed'
+  rec.checkedAt = new Date().toISOString();
+  await set(recKey, rec);
+
+  const assignment = await get(aKey);
+  assignment.status = outcome === 'passed' ? 'reaudit_passed' : 'reaudit_failed';
+  await set(aKey, assignment);
+  if (outcome === 'failed' && rec.resultIssueKey) {
+    await addComment(rec.resultIssueKey, `Ре-аудит НЕ пройден: ${note || 'результат не сохранился'}. Требуется повторное внедрение.`);
+  }
+  await logEvent(aKey, `reaudit_${outcome}`, { by: accountId, note });
+  return rec;
+}
+
+/** Daily scheduled trigger из манифеста. */
+export async function daily() {
+  const processed = await processDueReaudits();
+  console.log(`re-audit: processed ${processed.length}`);
+  return { statusCode: 200, body: JSON.stringify({ processed: processed.length }) };
+}
