@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Wavefront — Концепт C · Карта сети</title>
+<style>
+  /* C · NETWORK MAP — карта первой величины: где именно решение дошло, а где нет.
+     Для операционного директора, который думает городами и точками, а не таблицами. */
+  :root {
+    --bg: #eef1f4; --panel: #ffffff; --ink: #17202b; --soft: #5d6b7c; --faint: #93a1b2;
+    --line: #dde4ea; --ok: #17a97b; --wait: #e79b1e; --bad: #de4635; --audit: #3a76c9; --idle: #9aa7b5;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 14px/1.5 "Segoe UI", -apple-system, Roboto, sans-serif; overflow: hidden; height: 100vh; }
+  .layout { display: grid; grid-template-columns: 300px 1fr 340px; grid-template-rows: 56px 1fr 108px; height: 100vh; grid-template-areas: "head head head" "side map detail" "side map bottom"; }
+  header { grid-area: head; background: var(--panel); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 16px; padding: 0 20px; z-index: 5; }
+  .logo { font-weight: 800; font-size: 16px; } .logo i { color: var(--ok); font-style: normal; }
+  .camp { font-size: 13px; color: var(--soft); } .camp b { color: var(--ink); }
+  .spacer { flex: 1; }
+  .chip { font-size: 12px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 16px; background: #f6f8fa; color: var(--soft); }
+
+  aside { grid-area: side; background: var(--panel); border-right: 1px solid var(--line); padding: 18px; overflow: auto; }
+  aside h4, .detail h4 { font-size: 11px; text-transform: uppercase; letter-spacing: 1.1px; color: var(--faint); margin: 16px 0 10px; }
+  aside h4:first-child { margin-top: 0; }
+  .bigstat { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+  .bigstat .n { font-size: 42px; font-weight: 800; letter-spacing: -1.5px; }
+  .bigstat .of { color: var(--faint); font-size: 14px; }
+  .thin { height: 8px; border-radius: 4px; background: #e8edf1; overflow: hidden; margin: 8px 0 4px; display: flex; }
+  .thin i { display: block; height: 100%; }
+  .scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); }
+  .flt { display: flex; flex-direction: column; gap: 4px; }
+  .frow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; font-size: 13.5px; cursor: pointer; }
+  .frow:hover, .frow.on { background: #f2f5f8; }
+  .frow .n { margin-left: auto; font-size: 12px; color: var(--faint); font-weight: 700; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+
+  .map { grid-area: map; position: relative; overflow: hidden; }
+  .map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .pin { cursor: pointer; transition: transform .15s; transform-origin: center; transform-box: fill-box; }
+  .pin:hover { transform: scale(1.25); }
+  .pin.sel .ring { stroke: var(--ink); stroke-width: 2.5; }
+  .citylbl { font: 700 12px "Segoe UI"; fill: #7d8b9c; letter-spacing: 2px; }
+
+  .detail { grid-area: detail; background: var(--panel); border-left: 1px solid var(--line); padding: 18px; overflow: auto; }
+  .lochead { display: flex; justify-content: space-between; align-items: flex-start; }
+  .lochead .nm { font-size: 19px; font-weight: 800; }
+  .lochead .rg { color: var(--faint); font-size: 12px; margin-top: 1px; }
+  .badge { font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 14px; white-space: nowrap; }
+  .badge.wait { background: #fdf1da; color: #9a6a0b; }
+  .photo { border-radius: 14px; height: 170px; background: linear-gradient(135deg,#31445c,#1e2c40); margin: 14px 0; display: flex; align-items: center; justify-content: center; position: relative; }
+  .photo span { color: #b9c6d8; font-size: 12px; }
+  .photo .dup { position: absolute; top: 9px; left: 9px; background: rgba(0,0,0,.45); color: #ffd479; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 8px; }
+  .chk { display: flex; gap: 8px; font-size: 13px; padding: 4px 0; color: var(--soft); }
+  .chk.y { color: var(--ink); } .chk.y::before { content: "✓"; color: var(--ok); font-weight: 800; }
+  .chk.n::before { content: "✗"; color: var(--bad); font-weight: 800; }
+  .acts { display: flex; gap: 8px; margin-top: 16px; }
+  .btn { flex: 1; border: none; border-radius: 12px; padding: 12px; font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer; }
+  .btn.ok { background: var(--ok); color: #fff; }
+  .btn.no { background: #f6e9e6; color: var(--bad); }
+  .btn.wa { background: #e7f6ef; color: #0d7a55; flex: none; width: 48px; }
+  .meta { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--faint); display: grid; gap: 5px; }
+  .meta b { color: var(--soft); font-weight: 600; }
+
+  .bottom { grid-area: bottom; background: var(--panel); border-top: 1px solid var(--line); display: flex; align-items: center; gap: 26px; padding: 0 24px; }
+  .bottom h5 { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--faint); white-space: nowrap; }
+  .hbars { display: flex; align-items: flex-end; gap: 18px; height: 64px; flex: 1; }
+  .hb { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; height: 100%; justify-content: flex-end; }
+  .hb .col { width: 100%; max-width: 70px; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, #e79b1e, #de4635); }
+  .hb .v { font-size: 11.5px; font-weight: 700; }
+  .hb .k { font-size: 10.5px; color: var(--faint); }
+  .total { text-align: right; }
+  .total .n { font-size: 24px; font-weight: 800; color: var(--bad); letter-spacing: -.5px; }
+  .total .l { font-size: 11px; color: var(--faint); }
+</style>
+</head>
+<body>
+<div class="layout">
+  <header>
+    <div class="logo">Wave<i>front</i></div>
+    <div class="camp">Кампания · <b>Новое зимнее меню</b></div>
+    <span class="chip">до 06.12 · 5 дн. просрочки</span>
+    <div class="spacer"></div>
+    <span class="chip">RU ▾</span>
+  </header>
+
+  <aside>
+    <h4>Подтверждённое внедрение</h4>
+    <div class="bigstat"><span class="n">4</span><span class="of">/ 12 точек · 33%</span></div>
+    <div class="thin">
+      <i style="width:33%;background:var(--ok)"></i><i style="width:25%;background:var(--wait)"></i><i style="width:25%;background:var(--bad)"></i><i style="width:17%;background:var(--audit)"></i>
+    </div>
+    <div class="scale"><span>0</span><span>цель: 12</span></div>
+
+    <h4>Фильтр по статусу</h4>
+    <div class="flt">
+      <div class="frow on"><span class="dot" style="background:var(--ink)"></span>Все точки<span class="n">12</span></div>
+      <div class="frow"><span class="dot" style="background:var(--ok)"></span>Подтверждено<span class="n">4</span></div>
+      <div class="frow"><span class="dot" style="background:var(--wait)"></span>Ждут проверки<span class="n">5</span></div>
+      <div class="frow"><span class="dot" style="background:var(--bad)"></span>Сбой ЦО / возврат<span class="n">2</span></div>
+      <div class="frow"><span class="dot" style="background:var(--audit)"></span>Ре-аудит<span class="n">2</span></div>
+    </div>
+
+    <h4>Фильтр по городу</h4>
+    <div class="flt">
+      <div class="frow on">Все города<span class="n">12</span></div>
+      <div class="frow">Алматы<span class="n">6</span></div>
+      <div class="frow">Астана<span class="n">3</span></div>
+      <div class="frow">Шымкент · Караганда · Актобе<span class="n">3</span></div>
+    </div>
+  </aside>
+
+  <div class="map">
+    <svg viewBox="0 0 900 620" preserveAspectRatio="xMidYMid slice">
+      <!-- условная карта: сетка улиц, река, районы -->
+      <rect width="900" height="620" fill="#e6ebef"/>
+      <path d="M0,470 C180,430 260,520 420,490 C580,460 640,540 900,500 L900,620 L0,620 Z" fill="#d4e2ea"/>
+      <path d="M0,478 C180,438 260,528 420,498 C580,468 640,548 900,508" fill="none" stroke="#bfd3de" stroke-width="3"/>
+      <g stroke="#f4f7f9" stroke-width="10">
+        <path d="M0,120 H900 M0,240 H900 M0,360 H900 M120,0 V620 M300,0 V620 M480,0 V620 M660,0 V620 M800,0 V620"/>
+      </g>
+      <g stroke="#eef3f6" stroke-width="4">
+        <path d="M0,60 H900 M0,180 H900 M0,300 H900 M0,420 H900 M60,0 V620 M180,0 V620 M240,0 V620 M360,0 V620 M420,0 V620 M540,0 V620 M600,0 V620 M720,0 V620 M860,0 V620"/>
+      </g>
+      <rect x="510" y="150" width="90" height="70" rx="8" fill="#dde8d8"/>
+      <rect x="70" y="300" width="70" height="46" rx="8" fill="#dde8d8"/>
+      <text class="citylbl" x="150" y="105">АЛМАТЫ</text>
+      <text class="citylbl" x="560" y="105">АСТАНА</text>
+      <text class="citylbl" x="120" y="560" opacity=".55">ШЫМКЕНТ</text>
+      <text class="citylbl" x="640" y="560" opacity=".55">КАРАГАНДА · АКТОБЕ</text>
+
+      <!-- Алматы: 4 ok, 1 sys, 1 wait -->
+      <g class="pin"><circle cx="150" cy="150" r="11" fill="#17a97b"/><circle class="ring" cx="150" cy="150" r="16" fill="none" stroke="none"/><text x="150" y="155" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">✓</text><text x="150" y="182" text-anchor="middle" font-size="10.5" fill="#5d6b7c">Абай 12</text></g>
+      <g class="pin"><circle cx="230" cy="180" r="11" fill="#17a97b"/><text x="230" y="185" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">✓</text><text x="230" y="212" text-anchor="middle" font-size="10.5" fill="#5d6b7c">Достык 5</text></g>
+      <g class="pin"><circle cx="120" cy="240" r="11" fill="#17a97b"/><text x="120" y="245" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">✓</text><text x="120" y="272" text-anchor="middle" font-size="10.5" fill="#5d6b7c">Сейфуллина 34</text></g>
+      <g class="pin"><circle cx="200" cy="270" r="11" fill="#17a97b"/><text x="200" y="275" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">R</text><text x="200" y="302" text-anchor="middle" font-size="10.5" fill="#5d6b7c">Толе би 89</text></g>
+      <g class="pin sel"><circle cx="290" cy="210" r="11" fill="#e79b1e"/><circle class="ring" cx="290" cy="210" r="16" fill="none"/><text x="290" y="215" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">?</text><text x="290" y="242" text-anchor="middle" font-size="10.5" fill="#5d6b7c">Жибек Жолы 51</text></g>
+      <g class="pin"><circle cx="330" cy="140" r="11" fill="#de4635"/><text x="330" y="145" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">!</text><text x="330" y="172" text-anchor="middle" font-size="10.5" fill="#5d6b7c">Розыбакиева 103</text></g>
+
+      <!-- Астана: 2 sys + 1 audit -->
+      <g class="pin"><circle cx="560" cy="180" r="11" fill="#de4635"/><text x="560" y="185" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">!</text><text x="560" y="212" text-anchor="middle" font-size="10.5" fill="#5d6b7c">Мангилик Ел 20</text></g>
+      <g class="pin"><circle cx="650" cy="150" r="11" fill="#de4635"/><text x="650" y="155" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">!</text><text x="650" y="182" text-anchor="middle" font-size="10.5" fill="#5d6b7c">Кабанбай 17</text></g>
+      <g class="pin"><circle cx="610" cy="240" r="11" fill="#3a76c9"/><text x="610" y="245" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">R</text><text x="610" y="272" text-anchor="middle" font-size="10.5" fill="#5d6b7c">Туран 8</text></g>
+
+      <!-- юг и запад -->
+      <g class="pin"><circle cx="150" cy="520" r="11" fill="#e79b1e"/><text x="150" y="525" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">?</text><text x="150" y="552" text-anchor="middle" font-size="10.5" fill="#5d6b7c">Пушкина 9</text></g>
+      <g class="pin"><circle cx="640" cy="500" r="11" fill="#e79b1e"/><text x="640" y="505" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">?</text><text x="640" y="532" text-anchor="middle" font-size="10.5" fill="#5d6b7c">Гагарина 26</text></g>
+      <g class="pin"><circle cx="760" cy="540" r="11" fill="#9aa7b5"/><text x="760" y="545" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">✗</text><text x="760" y="572" text-anchor="middle" font-size="10.5" fill="#5d6b7c">Назарбаева 3</text></g>
+    </svg>
+  </div>
+
+  <div class="detail">
+    <h4>Точка · ждёт проверки</h4>
+    <div class="lochead">
+      <div><div class="nm">Жибек Жолы 51</div><div class="rg">Алматы · WF-17</div></div>
+      <span class="badge wait">Проверить ≈40 сек</span>
+    </div>
+    <div class="photo"><span class="dup">⚠ похожее фото уже присылала Кабанбай 17</span><span>фото с телефона точки</span></div>
+    <div class="chk y">Меню вывешено на витрине</div>
+    <div class="chk n">Цены в кассе обновлены</div>
+    <div class="chk y">Бариста обучены новым напиткам</div>
+    <div class="acts">
+      <button class="btn ok">Принять</button>
+      <button class="btn no">Вернуть с причиной</button>
+      <button class="btn wa" title="Напомнить в WhatsApp">✆</button>
+    </div>
+    <div class="meta">
+      <span><b>Прислала:</b> сегодня, 09:41 · по ссылке в WhatsApp</span>
+      <span><b>Причина, если не внедрено:</b> «обновление кассы так и не пришло»</span>
+      <span><b>Упущенный эффект:</b> 15–30 тыс ₸ за 5 дней просрочки</span>
+      <span><b>Ссылка:</b> активна до 04.01 · отозвать</span>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <h5>Упущенный эффект<br/>по городам</h5>
+    <div class="hbars">
+      <div class="hb"><span class="v">30–60 тыс ₸</span><div class="col" style="height:78%"></div><span class="k">Алматы · 2 точки</span></div>
+      <div class="hb"><span class="v">45–90 тыс ₸</span><div class="col" style="height:100%"></div><span class="k">Астана · 3 точки</span></div>
+      <div class="hb"><span class="v">15–30 тыс ₸</span><div class="col" style="height:44%"></div><span class="k">Шымкент</span></div>
+      <div class="hb"><span class="v">15–30 тыс ₸</span><div class="col" style="height:44%"></div><span class="k">Караганда</span></div>
+      <div class="hb"><span class="v">15–30 тыс ₸</span><div class="col" style="height:44%"></div><span class="k">Актобе</span></div>
+    </div>
+    <div class="total"><div class="n">до 240 тыс ₸</div><div class="l">оценка за 5 дней, не убыток</div></div>
+  </div>
+</div>
+</body>
+</html>

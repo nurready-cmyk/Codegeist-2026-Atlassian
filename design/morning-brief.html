@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Wavefront — Концепт B · Утренняя сводка</title>
+<style>
+  /* B · MORNING BRIEF — светлый режим для директора сети: открываешь утром и за 30 секунд
+     знаешь, что требует решения. Цифры и графики вместо абзацев. */
+  :root {
+    --paper: #f7f4ee; --card: #fffdf9; --ink: #1c1a17; --soft: #6d675e; --faint: #a39c90;
+    --line: #e7e1d5; --teal: #0e7a6d; --tealbg: #e2f1ee; --coral: #d6503c; --coralbg: #fbe9e5;
+    --amber: #b87709; --amberbg: #f9efdc; --blue: #2f5f9e; --bluebg: #e8eff8;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--paper); color: var(--ink); font: 15px/1.55 "Avenir Next", "Segoe UI", -apple-system, sans-serif; }
+  .serif { font-family: "Iowan Old Style", Georgia, "Times New Roman", serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 28px 60px; }
+  .date { color: var(--soft); font-size: 13.5px; letter-spacing: .4px; text-transform: uppercase; }
+  h1 { font-size: 34px; font-weight: 700; margin: 4px 0 2px; letter-spacing: -.5px; }
+  .sub { color: var(--soft); margin-bottom: 28px; }
+  .sub b { color: var(--ink); }
+
+  .decisions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 30px; }
+  .dec { border-radius: 18px; padding: 18px 20px; position: relative; border: 1px solid var(--line); background: var(--card); }
+  .dec.hot { background: var(--coralbg); border-color: #efd0c9; }
+  .dec.warn { background: var(--amberbg); border-color: #ecdfc4; }
+  .dec.info { background: var(--bluebg); border-color: #cfdeef; }
+  .dec .k { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+  .dec.hot .k { color: var(--coral); } .dec.warn .k { color: var(--amber); } .dec.info .k { color: var(--blue); }
+  .dec .t { font-size: 16.5px; font-weight: 700; line-height: 1.35; margin-bottom: 4px; }
+  .dec .d { font-size: 13px; color: var(--soft); margin-bottom: 14px; }
+  .btn { display: inline-block; border: none; border-radius: 12px; padding: 10px 18px; font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer; }
+  .btn.dark { background: var(--ink); color: var(--paper); }
+  .btn.line { background: transparent; border: 1.5px solid var(--ink); color: var(--ink); margin-left: 6px; }
+
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 30px; }
+  .m { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; }
+  .m .n { font-size: 38px; font-weight: 700; letter-spacing: -1px; line-height: 1; }
+  .m .l { color: var(--soft); font-size: 12.5px; margin: 6px 0 8px; }
+  .m .tr { font-size: 12px; font-weight: 700; }
+  .up { color: var(--teal); } .down { color: var(--coral); }
+
+  .grid { display: grid; grid-template-columns: 1fr 1.35fr; gap: 14px; margin-bottom: 30px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; }
+  .panel h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--faint); margin-bottom: 16px; }
+  .donutwrap { display: flex; align-items: center; gap: 22px; }
+  .donutlegend { flex: 1; }
+  .lg { display: flex; align-items: center; gap: 9px; padding: 5px 0; font-size: 13.5px; }
+  .lg .sw { width: 12px; height: 12px; border-radius: 4px; }
+  .lg .n { margin-left: auto; font-weight: 700; font-family: Georgia, serif; }
+  .region { margin-bottom: 13px; }
+  .region .row { display: flex; justify-content: space-between; font-size: 13.5px; margin-bottom: 5px; }
+  .region .row b { font-family: Georgia, serif; }
+  .track { height: 9px; background: #efe9de; border-radius: 5px; overflow: hidden; display: flex; }
+  .track i { display: block; height: 100%; }
+
+  .timeline { display: flex; align-items: flex-end; gap: 10px; height: 120px; margin-top: 8px; }
+  .day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  .day .col { width: 100%; border-radius: 8px 8px 3px 3px; background: var(--teal); position: relative; }
+  .day .col.wk { background: #cfe4e0; }
+  .day .lbl { font-size: 11px; color: var(--faint); }
+  .day .val { font-size: 12.5px; font-weight: 700; font-family: Georgia, serif; }
+
+  .photos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .ph { border-radius: 14px; aspect-ratio: 4/3; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .ph .st { position: absolute; top: 7px; right: 7px; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: #fff; }
+  .ph .cap { position: absolute; bottom: 0; left: 0; right: 0; padding: 14px 10px 7px; font-size: 11px; font-weight: 600; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.55)); }
+  .note { margin-top: 26px; text-align: center; color: var(--faint); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="date">Пятница · 11 декабря · Алматы</div>
+  <h1 class="serif">Доброе утро, Айгерим</h1>
+  <p class="sub">Зимнее меню внедрено в <b>4 из 12 кофеен</b>. Три вещи ждут вашего решения — это займёт около двух минут.</p>
+
+  <section class="decisions">
+    <div class="dec hot">
+      <div class="k">Решение 1 · Срочно</div>
+      <div class="t">Кассовое обновление не дошло до 3 кофеен</div>
+      <div class="d">Одна причина, одна задача WF-24. Отдел автоматизации ждёт вашего подтверждения приоритета.</div>
+      <button class="btn dark">Подтвердить приоритет</button>
+    </div>
+    <div class="dec warn">
+      <div class="k">Решение 2 · 5 фото</div>
+      <div class="t">Пять доказательств ждут проверки</div>
+      <div class="d">Фото против чек-листа, одно — с предупреждением о повторе. ≈ 40 секунд на точку.</div>
+      <button class="btn dark">Проверить</button>
+    </div>
+    <div class="dec info">
+      <div class="k">Решение 3 · Контроль</div>
+      <div class="t">Ре-аудит на Назарбаева 3 не пройден</div>
+      <div class="d">Меню сняли через 6 дней после «внедрения». Точка переделывает, ссылка продлена.</div>
+      <button class="btn dark">Смотреть</button>
+    </div>
+  </section>
+
+  <section class="metrics">
+    <div class="m"><div class="n serif">33%</div><div class="l">сети подтвердило внедрение</div><div class="tr up">▲ +17% за неделю</div></div>
+    <div class="m"><div class="n serif">5</div><div class="l">дней после дедлайна</div><div class="tr down">дедлайн был 06.12</div></div>
+    <div class="m"><div class="n serif">до&nbsp;240&#8202;тыс&nbsp;₸</div><div class="l">упущенный эффект, оценка</div><div class="tr">8 точек × 5 дней</div></div>
+    <div class="m"><div class="n serif">1/1</div><div class="l">ре-аудит: держится</div><div class="tr">выборка 25%, случайная</div></div>
+  </section>
+
+  <section class="grid">
+    <div class="panel">
+      <h3>Статус сети</h3>
+      <div class="donutwrap">
+        <svg width="150" height="150" viewBox="0 0 42 42">
+          <circle cx="21" cy="21" r="15.9" fill="none" stroke="#efe9de" stroke-width="7"/>
+          <circle cx="21" cy="21" r="15.9" fill="none" stroke="#0e7a6d" stroke-width="7" stroke-dasharray="33.3 66.7" stroke-dashoffset="25"/>
+          <circle cx="21" cy="21" r="15.9" fill="none" stroke="#d6503c" stroke-width="7" stroke-dasharray="25 75" stroke-dashoffset="-8.3"/>
+          <circle cx="21" cy="21" r="15.9" fill="none" stroke="#b87709" stroke-width="7" stroke-dasharray="16.7 83.3" stroke-dashoffset="-33.3"/>
+          <circle cx="21" cy="21" r="15.9" fill="none" stroke="#2f5f9e" stroke-width="7" stroke-dasharray="8.3 91.7" stroke-dashoffset="-50"/>
+          <text x="21" y="20" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1c1a17" font-family="Georgia">12</text>
+          <text x="21" y="27" text-anchor="middle" font-size="3.6" fill="#6d675e">точек</text>
+        </svg>
+        <div class="donutlegend">
+          <div class="lg"><span class="sw" style="background:#0e7a6d"></span>Подтверждено<span class="n">4</span></div>
+          <div class="lg"><span class="sw" style="background:#d6503c"></span>Сбой / возврат<span class="n">3</span></div>
+          <div class="lg"><span class="sw" style="background:#b87709"></span>Ждут проверки<span class="n">2</span></div>
+          <div class="lg"><span class="sw" style="background:#2f5f9e"></span>Ре-аудит<span class="n">2</span></div>
+          <div class="lg"><span class="sw" style="background:#d8d2c6"></span>Молчат<span class="n">1</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>По городам · подтверждено / всего</h3>
+      <div class="region"><div class="row"><span>Алматы</span><b>4 / 6</b></div><div class="track"><i style="width:50%;background:#0e7a6d"></i><i style="width:17%;background:#d6503c"></i></div></div>
+      <div class="region"><div class="row"><span>Астана</span><b>0 / 3</b></div><div class="track"><i style="width:0%;background:#0e7a6d"></i><i style="width:67%;background:#d6503c"></i></div></div>
+      <div class="region"><div class="row"><span>Шымкент</span><b>0 / 1</b></div><div class="track"><i style="width:100%;background:#b87709"></i></div></div>
+      <div class="region"><div class="row"><span>Караганда</span><b>0 / 1</b></div><div class="track"><i style="width:100%;background:#b87709"></i></div></div>
+      <div class="region" style="margin-bottom:0"><div class="row"><span>Актобе</span><b>0 / 1</b></div><div class="track"><i style="width:100%;background:#2f5f9e"></i></div></div>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-bottom:30px">
+    <h3>Неделя внедрения · подтверждённые точки</h3>
+    <div class="timeline">
+      <div class="day"><div class="col wk" style="height:8%"></div><div class="val">0</div><div class="lbl">чт</div></div>
+      <div class="day"><div class="col wk" style="height:8%"></div><div class="val">0</div><div class="lbl">пт</div></div>
+      <div class="day"><div class="col" style="height:25%"></div><div class="val">1</div><div class="lbl">сб</div></div>
+      <div class="day"><div class="col" style="height:25%"></div><div class="val">1</div><div class="lbl">вс</div></div>
+      <div class="day"><div class="col" style="height:50%"></div><div class="val">2</div><div class="lbl">пн</div></div>
+      <div class="day"><div class="col" style="height:75%"></div><div class="val">3</div><div class="lbl">вт</div></div>
+      <div class="day"><div class="col" style="height:100%"></div><div class="val">4</div><div class="lbl">ср</div></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h3>Последние доказательства</h3>
+    <div class="photos">
+      <div class="ph" style="background:linear-gradient(135deg,#2e4a43,#1c2f2a)"><span class="st" style="background:#0e7a6d">✓</span><span class="cap">Абай 12 · ср</span></div>
+      <div class="ph" style="background:linear-gradient(135deg,#4a3a2e,#2f261c)"><span class="st" style="background:#b87709">?</span><span class="cap">Жибек Жолы · сегодня</span></div>
+      <div class="ph" style="background:linear-gradient(135deg,#2e3a4a,#1c2632)"><span class="st" style="background:#b87709">?</span><span class="cap">Мангилик Ел · сегодня</span></div>
+      <div class="ph" style="background:linear-gradient(135deg,#3a2e4a,#261c30)"><span class="st" style="background:#0e7a6d">✓</span><span class="cap">Толе би 89 · вт</span></div>
+      <div class="ph" style="background:linear-gradient(135deg,#4a2e2e,#301d1d)"><span class="st" style="background:#d6503c">✗</span><span class="cap">Назарбаева 3 · ре-аудит</span></div>
+    </div>
+  </section>
+
+  <p class="note">Оценка эффекта — не убыток: дни просрочки × введённый вами эффект в день. Ре-аудит не экстраполируется на всю сеть.</p>
+</main>
+</body>
+</html>

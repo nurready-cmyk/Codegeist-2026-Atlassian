@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Wavefront — 4 концепции дизайна</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #0e1218; color: #e9eef4; font: 15px/1.6 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 48px 24px 70px; }
+  h1 { font-size: 32px; letter-spacing: -.5px; } h1 i { color: #3ddc97; font-style: normal; }
+  .sub { color: #93a0b0; margin: 8px 0 36px; max-width: 640px; }
+  .c { display: grid; grid-template-columns: 62px 1fr auto; gap: 20px; align-items: center; background: #141a23; border: 1px solid #232c39; border-radius: 20px; padding: 22px 26px; margin-bottom: 14px; text-decoration: none; color: inherit; transition: border-color .15s, transform .15s; }
+  .c:hover { border-color: #3ddc97; transform: translateX(4px); }
+  .c .letter { width: 62px; height: 62px; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 27px; font-weight: 800; }
+  .c h2 { font-size: 19px; margin-bottom: 3px; }
+  .c p { color: #93a0b0; font-size: 13.5px; max-width: 560px; }
+  .c .go { color: #3ddc97; font-weight: 700; font-size: 13.5px; white-space: nowrap; }
+  .a { background: #123327; color: #3ddc97; } .b { background: #3a2f1a; color: #f0b429; }
+  .d { background: #16283c; color: #58a6ff; } .e { background: #341d2a; color: #f06ba8; }
+  .foot { margin-top: 30px; color: #5f6b7a; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Wave<i>front</i> — четыре концепции дизайна</h1>
+  <p class="sub">Один и тот же дашборд кампании (12 кофеен, зимнее меню), четыре разных визуальных языка. Пользователи — не разработчики: руководитель сети и управляющие регионами. Открывайте и сравнивайте.</p>
+
+  <a class="c" href="./ops-room.html">
+    <span class="letter a">A</span>
+    <span><h2>Командный центр</h2><p>Тёмная операционная консоль. Статус всей сети за 2 секунды: кольцо внедрения, тепловая карта точек, очередь «чинить первым» с деньгами, проверка фото на том же экране. Для ежедневной работы руководителя rollout.</p></span>
+    <span class="go">Открыть →</span>
+  </a>
+
+  <a class="c" href="./morning-brief.html">
+    <span class="letter b">B</span>
+    <span><h2>Утренняя сводка</h2><p>Светлый режим директора: открыл утром — за 30 секунд понял, какие три решения нужны. Карточки решений вместо таблиц, крупные цифры, донат статусов, недельный таймлайн. Для топ-менеджмента и демо жюри.</p></span>
+    <span class="go">Открыть →</span>
+  </a>
+
+  <a class="c" href="./network-map.html">
+    <span class="letter d">C</span>
+    <span><h2>Карта сети</h2><p>Карта — главный экран: видно, где именно решение дошло, а где застряло. Пины по статусам, фильтры по городам, карточка точки с фото и чек-листом справа, упущенный эффект по городам снизу. Для сетей с географией.</p></span>
+    <span class="go">Открыть →</span>
+  </a>
+
+  <a class="c" href="./one-thumb.html">
+    <span class="letter e">D</span>
+    <span><h2>Один палец</h2><p>Мобильная версия для управляющего в полях: проверка доказательств стопкой карточек, решения большим пальцем, нижний лист «кто молчит и сколько стоит», напоминание в WhatsApp одной кнопкой. Ноль жаргона.</p></span>
+    <span class="go">Открыть →</span>
+  </a>
+
+  <p class="foot">Макеты статичные (HTML + SVG, без внешних зависимостей), данные — демо-кампания Wavefront. Выбранную концепцию можно перенести на Custom UI дашборда (static/app).</p>
+</main>
+</body>
+</html>

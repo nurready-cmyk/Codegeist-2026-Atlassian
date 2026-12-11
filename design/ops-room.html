@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Wavefront — Концепт A · Командный центр</title>
+<style>
+  /* A · OPS ROOM — премиальный тёмный командный центр для руководителя сети.
+     Акцент: плотность данных, статус сети за 2 секунды, ноль «газетного» текста. */
+  :root {
+    --bg: #0b0e13; --panel: #12161d; --panel2: #171c25; --line: #232a36; --soft: #1a212c;
+    --text: #eef2f6; --dim: #8b96a5; --faint: #5b6675;
+    --mint: #3ddc97; --amber: #f0b429; --red: #f2604d; --blue: #5ea2f7; --teal: #39c5cf;
+    --mono: "SF Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    font-feature-settings: "tnum" 1, "ss01" 1;
+  }
+  .top {
+    display: flex; align-items: center; gap: 18px; padding: 14px 28px;
+    border-bottom: 1px solid var(--line); position: sticky; top: 0; background: rgba(11,14,19,.92); backdrop-filter: blur(8px); z-index: 9;
+  }
+  .logo { font-weight: 800; font-size: 17px; letter-spacing: .2px; }
+  .logo i { color: var(--mint); font-style: normal; }
+  .crumb { color: var(--dim); font-size: 13px; }
+  .crumb b { color: var(--text); }
+  .pill { font-size: 11.5px; padding: 4px 11px; border-radius: 20px; border: 1px solid var(--line); color: var(--dim); }
+  .pill.hot { color: var(--amber); border-color: #4a3a16; background: #1d1708; }
+  .spacer { flex: 1; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, var(--teal), var(--blue)); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #081018; }
+
+  main { padding: 24px 28px 40px; max-width: 1360px; margin: 0 auto; }
+
+  /* HERO: кольцо + KPI + тренд */
+  .hero { display: grid; grid-template-columns: 300px 1fr 260px; gap: 16px; margin-bottom: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; position: relative; }
+  .card h4 { font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--faint); font-weight: 700; margin-bottom: 12px; }
+  .ver { display: flex; align-items: center; gap: 18px; }
+  .ver .num { font-size: 15px; color: var(--dim); }
+  .ver .num b { display: block; font-size: 13px; color: var(--text); font-weight: 600; }
+  .delta { font-size: 12px; font-weight: 700; }
+  .delta.up { color: var(--mint); }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 10px; }
+  .kpi { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .kpi .n { font-size: 26px; font-weight: 800; line-height: 1.1; font-family: var(--mono); }
+  .kpi .l { color: var(--dim); font-size: 11.5px; margin-top: 2px; }
+  .kpi.mint .n { color: var(--mint); } .kpi.amber .n { color: var(--amber); } .kpi.red .n { color: var(--red); } .kpi.blue .n { color: var(--blue); }
+  .kpi .sub { font-size: 11px; color: var(--faint); font-family: var(--mono); }
+
+  /* СЕТЬ: тепловая карта точек */
+  .grid2 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .net { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .loc { border-radius: 10px; padding: 10px 11px; background: var(--panel2); border: 1px solid var(--line); border-top: 3px solid var(--faint); cursor: pointer; transition: transform .12s, border-color .12s; }
+  .loc:hover { transform: translateY(-2px); border-color: var(--dim); }
+  .loc .nm { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .loc .rg { font-size: 10.5px; color: var(--faint); font-family: var(--mono); }
+  .loc.ok { border-top-color: var(--mint); } .loc.ok2 { border-top-color: #2ea043; }
+  .loc.wait { border-top-color: var(--amber); } .loc.sys { border-top-color: var(--red); }
+  .loc.audit { border-top-color: var(--blue); } .loc.idle { border-top-color: var(--faint); }
+  .legend { display: flex; gap: 14px; margin-top: 14px; flex-wrap: wrap; }
+  .legend span { font-size: 11px; color: var(--dim); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+
+  /* Очередь fix-first с барами экспозиции */
+  .q { display: flex; flex-direction: column; gap: 2px; }
+  .qrow { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 10px; }
+  .qrow:hover { background: var(--panel2); }
+  .qrow .pos { font-family: var(--mono); color: var(--faint); font-size: 12px; }
+  .qrow .who { font-size: 13px; font-weight: 600; }
+  .qrow .why { font-size: 11.5px; color: var(--dim); }
+  .qrow .why .tagHQ { color: var(--red); font-weight: 700; }
+  .qrow .amt { font-family: var(--mono); font-size: 12.5px; text-align: right; }
+  .bar { height: 4px; border-radius: 2px; background: var(--soft); margin-top: 5px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--amber), var(--red)); }
+  .qfoot { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); }
+  .qfoot b { color: var(--red); font-family: var(--mono); }
+
+  /* Проверка доказательств */
+  .review { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .proof { background: var(--panel2); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .proof .ph { height: 150px; position: relative; display: flex; align-items: center; justify-content: center; background: repeating-conic-gradient(#161c26 0% 25%, #11161e 0% 50%) 0 0/28px 28px; }
+  .proof .ph svg { opacity: .9; }
+  .proof .dup { position: absolute; top: 8px; left: 8px; background: #3d2e07; color: var(--amber); border: 1px solid #6b5013; font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 6px; }
+  .proof .bd { padding: 12px 14px; }
+  .proof .bd .nm { font-weight: 700; font-size: 13.5px; }
+  .proof .bd .rg { color: var(--faint); font-size: 11px; font-family: var(--mono); margin-bottom: 8px; }
+  .chk { font-size: 12px; color: var(--dim); display: flex; gap: 7px; padding: 2.5px 0; }
+  .chk.y { color: var(--text); } .chk.y::before { content: "✓"; color: var(--mint); font-weight: 800; }
+  .chk.n::before { content: "✗"; color: var(--red); font-weight: 800; }
+  .acts { display: flex; gap: 8px; margin-top: 12px; }
+  .btn { flex: 1; border: none; border-radius: 10px; padding: 10px; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
+  .btn.ok { background: var(--mint); color: #06251a; }
+  .btn.no { background: transparent; color: var(--red); border: 1px solid #4d2622; }
+  .btn.no:hover { background: #22100e; }
+
+  .row3 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; }
+  .sysrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; background: #1d1215; border: 1px solid #3a1d1d; border-radius: 12px; margin-bottom: 8px; }
+  .sysrow .t { font-size: 13px; font-weight: 600; }
+  .sysrow .d { font-size: 11.5px; color: var(--dim); }
+  .sysrow .n { font-family: var(--mono); color: var(--red); font-weight: 800; font-size: 18px; }
+  .btn.ghost { background: var(--panel2); color: var(--text); border: 1px solid var(--line); flex: none; padding: 8px 14px; }
+  .audit { display: flex; align-items: center; gap: 14px; padding: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; }
+  .audit .pc { font-family: var(--mono); font-size: 20px; font-weight: 800; color: var(--blue); }
+  .audit .pc.bad { color: var(--red); }
+  .audit .t { font-size: 12.5px; font-weight: 600; }
+  .audit .d { font-size: 11px; color: var(--faint); }
+  .mini { font-size: 11px; color: var(--faint); margin-top: 6px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo">Wave<i>front</i></div>
+  <div class="crumb">Кампания · <b>Новое зимнее меню</b> · дедлайн 06.12</div>
+  <span class="pill hot">5 дней после дедлайна</span>
+  <span class="spacer"></span>
+  <span class="pill">RU ▾</span>
+  <div class="avatar">АК</div>
+</header>
+<main>
+  <section class="hero">
+    <div class="card">
+      <h4>Подтверждённое внедрение</h4>
+      <div class="ver">
+        <svg width="118" height="118" viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="50" fill="none" stroke="#1a212c" stroke-width="12"/>
+          <circle cx="60" cy="60" r="50" fill="none" stroke="#3ddc97" stroke-width="12" stroke-linecap="round"
+                  stroke-dasharray="103.7 314" transform="rotate(-90 60 60)"/>
+          <text x="60" y="58" text-anchor="middle" fill="#eef2f6" font-size="27" font-weight="800" font-family="inherit">33%</text>
+          <text x="60" y="78" text-anchor="middle" fill="#8b96a5" font-size="11" font-family="inherit">4 из 12 точек</text>
+        </svg>
+        <div class="num">
+          <b>Цель: 12 точек</b>
+          проверено вручную<br/>по фото и чек-листу<br/>
+          <span class="delta up">▲ +2 за вчера</span>
+        </div>
+      </div>
+    </div>
+    <div class="kpis">
+      <div class="kpi mint"><div class="n">4</div><div class="l">Подтверждено</div><div class="sub">из них 1 прошла ре-аудит</div></div>
+      <div class="kpi amber"><div class="n">5</div><div class="l">Ждут вашей проверки</div><div class="sub">≈ 40 сек на точку</div></div>
+      <div class="kpi red"><div class="n">1</div><div class="l">Системный сбой ЦО</div><div class="sub">кассовое обновление · 3 точки</div></div>
+      <div class="kpi blue"><div class="n">1</div><div class="l">Ре-аудит открыт</div><div class="sub">проверка через 7 дней</div></div>
+      <div class="kpi red"><div class="n">1</div><div class="l">Ре-аудит провален</div><div class="sub">точка отправила заново</div></div>
+      <div class="kpi"><div class="n">1</div><div class="l">Отклонено</div><div class="sub">нечитаемое фото</div></div>
+    </div>
+    <div class="card">
+      <h4>Внедрение по дням</h4>
+      <svg width="100%" height="86" viewBox="0 0 220 86" preserveAspectRatio="none">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#3ddc97" stop-opacity=".35"/><stop offset="1" stop-color="#3ddc97" stop-opacity="0"/>
+        </linearGradient></defs>
+        <path d="M0,80 L31,80 L63,74 L94,66 L126,58 L157,44 L189,40 L220,34 L220,86 L0,86 Z" fill="url(#g)"/>
+        <path d="M0,80 L31,80 L63,74 L94,66 L126,58 L157,44 L189,40 L220,34" fill="none" stroke="#3ddc97" stroke-width="2.5"/>
+        <circle cx="220" cy="34" r="3.5" fill="#3ddc97"/>
+      </svg>
+      <div class="mini">накопленно, подтверждённые точки · 04.12 — 11.12</div>
+      <div class="mini" style="margin-top:10px;color:var(--amber)">⚠ Пик блокера: 06–08.12 — кассовое обновление не дошло</div>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h4>Сеть · 12 точек · 5 городов</h4>
+      <div class="net">
+        <div class="loc ok"><div class="nm">Абай 12</div><div class="rg">ALA · ✓</div></div>
+        <div class="loc ok"><div class="nm">Достык 5</div><div class="rg">ALA · ✓</div></div>
+        <div class="loc ok"><div class="nm">Сейфуллина 34</div><div class="rg">ALA · ✓</div></div>
+        <div class="loc ok2"><div class="nm">Толе би 89</div><div class="rg">ALA · ✓R</div></div>
+        <div class="loc sys"><div class="nm">Жибек Жолы 51</div><div class="rg">ALA · ЦО</div></div>
+        <div class="loc wait"><div class="nm">Розыбакиева 103</div><div class="rg">ALA · ?</div></div>
+        <div class="loc sys"><div class="nm">Мангилик Ел 20</div><div class="rg">AST · ЦО</div></div>
+        <div class="loc sys"><div class="nm">Кабанбай 17</div><div class="rg">AST · ЦО</div></div>
+        <div class="loc audit"><div class="nm">Туран 8</div><div class="rg">AST · R…</div></div>
+        <div class="loc wait"><div class="nm">Пушкина 9</div><div class="rg">SHY · ?</div></div>
+        <div class="loc wait"><div class="nm">Гагарина 26</div><div class="rg">KAR · ?</div></div>
+        <div class="loc idle"><div class="nm">Назарбаева 3</div><div class="rg">AKT · ✗R</div></div>
+      </div>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--mint)"></i>Подтверждено</span>
+        <span><i class="dot" style="background:var(--amber)"></i>Ждёт проверки</span>
+        <span><i class="dot" style="background:var(--red)"></i>Сбой ЦО</span>
+        <span><i class="dot" style="background:var(--blue)"></i>Ре-аудит</span>
+        <span><i class="dot" style="background:var(--faint)"></i>Прочее</span>
+      </div>
+    </div>
+    <div class="card">
+      <h4>Что чинить первым · упущенный эффект / день просрочки</h4>
+      <div class="q">
+        <div class="qrow"><span class="pos">1</span><div><div class="who">Жибек Жолы 51 <span class="why">· <span class="tagHQ">ЦО</span> нет обновления кассы</span></div><div class="bar"><i style="width:100%"></i></div></div><span class="amt">15–30 тыс ₸</span></div>
+        <div class="qrow"><span class="pos">2</span><div><div class="who">Мангилик Ел 20 <span class="why">· <span class="tagHQ">ЦО</span> нет обновления кассы</span></div><div class="bar"><i style="width:100%"></i></div></div><span class="amt">15–30 тыс ₸</span></div>
+        <div class="qrow"><span class="pos">3</span><div><div class="who">Кабанбай 17 <span class="why">· <span class="tagHQ">ЦО</span> нет обновления кассы</span></div><div class="bar"><i style="width:100%"></i></div></div><span class="amt">15–30 тыс ₸</span></div>
+        <div class="qrow"><span class="pos">4</span><div><div class="who">Розыбакиева 103 <span class="why">· нет сиропов и стаканов</span></div><div class="bar"><i style="width:100%"></i></div></div><span class="amt">15–30 тыс ₸</span></div>
+        <div class="qrow"><span class="pos">5</span><div><div class="who">Пушкина 9 <span class="why">· не хватает людей в смене</span></div><div class="bar"><i style="width:92%"></i></div></div><span class="amt">15–30 тыс ₸</span></div>
+      </div>
+      <div class="qfoot"><span>Оценка, не убыток: дни просрочки × эффект/день</span><b>∑ до 240 тыс ₸</b></div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-bottom:16px">
+    <h4>Проверка доказательств · 5 ждут · фото против чек-листа</h4>
+    <div class="review">
+      <div class="proof">
+        <div class="ph">
+          <svg width="120" height="100" viewBox="0 0 120 100"><rect x="8" y="14" width="104" height="72" rx="6" fill="#222b38"/><rect x="18" y="24" width="84" height="10" rx="3" fill="#3ddc97" opacity=".7"/><rect x="18" y="42" width="60" height="8" rx="3" fill="#39465a"/><rect x="18" y="56" width="70" height="8" rx="3" fill="#39465a"/><rect x="18" y="70" width="44" height="8" rx="3" fill="#39465a"/></svg>
+        </div>
+        <div class="bd">
+          <div class="nm">Жибек Жолы 51</div><div class="rg">АЛМАТЫ · СЕГОДНЯ 09:41</div>
+          <div class="chk y">Меню вывешено на витрине</div>
+          <div class="chk n">Цены в кассе обновлены</div>
+          <div class="chk y">Бариста обучены</div>
+          <div class="acts"><button class="btn ok">Принять</button><button class="btn no">Вернуть</button></div>
+        </div>
+      </div>
+      <div class="proof">
+        <div class="ph"><span class="dup">⚠ похожее фото: Кабанбай 17</span>
+          <svg width="120" height="100" viewBox="0 0 120 100"><rect x="8" y="14" width="104" height="72" rx="6" fill="#222b38"/><rect x="18" y="24" width="84" height="10" rx="3" fill="#f0b429" opacity=".7"/><rect x="18" y="42" width="60" height="8" rx="3" fill="#39465a"/><rect x="18" y="56" width="70" height="8" rx="3" fill="#39465a"/><rect x="18" y="70" width="44" height="8" rx="3" fill="#39465a"/></svg>
+        </div>
+        <div class="bd">
+          <div class="nm">Мангилик Ел 20</div><div class="rg">АСТАНА · СЕГОДНЯ 09:12</div>
+          <div class="chk y">Меню вывешено на витрине</div>
+          <div class="chk n">Цены в кассе обновлены</div>
+          <div class="chk y">Бариста обучены</div>
+          <div class="acts"><button class="btn ok">Принять</button><button class="btn no">Вернуть</button></div>
+        </div>
+      </div>
+      <div class="proof">
+        <div class="ph">
+          <svg width="120" height="100" viewBox="0 0 120 100"><rect x="8" y="14" width="104" height="72" rx="6" fill="#222b38"/><rect x="18" y="24" width="84" height="10" rx="3" fill="#5ea2f7" opacity=".7"/><rect x="18" y="42" width="60" height="8" rx="3" fill="#39465a"/><rect x="18" y="56" width="70" height="8" rx="3" fill="#39465a"/><rect x="18" y="70" width="44" height="8" rx="3" fill="#39465a"/></svg>
+        </div>
+        <div class="bd">
+          <div class="nm">Розыбакиева 103</div><div class="rg">АЛМАТЫ · ВЧЕРА 18:03</div>
+          <div class="chk y">Меню вывешено на витрине</div>
+          <div class="chk y">Цены в кассе обновлены</div>
+          <div class="chk n">Бариста обучены</div>
+          <div class="acts"><button class="btn ok">Принять</button><button class="btn no">Вернуть</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="row3">
+    <div class="card">
+      <h4>Системные сбои ЦО · одна причина = одна задача</h4>
+      <div class="sysrow">
+        <div><div class="t">Обновление кассы не доставлено</div><div class="d">3 точки · задача WF-24 назначена на отдел автоматизации</div></div>
+        <span class="n">×3</span>
+        <button class="btn ghost">Открыть WF-24</button>
+      </div>
+      <div class="sysrow" style="background:#1a1712;border-color:#3a2f18">
+        <div><div class="t">Материалы не доставлены</div><div class="d">1 точка · задача WF-25 назначена на снабжение</div></div>
+        <span class="n" style="color:var(--amber)">×1</span>
+        <button class="btn ghost">Открыть WF-25</button>
+      </div>
+    </div>
+    <div class="card">
+      <h4>Выборочный ре-аудит · доверие измеряется</h4>
+      <div class="audit"><span class="pc">1/1</span><div><div class="t">Держится после проверки</div><div class="d">Толе би 89 · выборка случайная, 25%</div></div></div>
+      <div class="audit"><span class="pc bad">✗</span><div><div class="t">Не держится — точка переделывает</div><div class="d">Назарбаева 3 · меню снято через 6 дней</div></div></div>
+      <div class="mini">Выборка маленькая — не экстраполируем на всю сеть. Честные цифры вместо «индекса доверия».</div>
+    </div>
+  </section>
+</main>
+</body>
+</html>
