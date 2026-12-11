@@ -12,8 +12,14 @@ is no formal response-time commitment.
 **Public proof form (web trigger).** The only unauthenticated surface. A location's form
 is opened via a capability URL containing a random 40-character token.
 
-- Tokens expire after 30 days.
-- Rate limit: 10 requests per 10 minutes per token (KVS sliding window).
+- Tokens expire after 30 days and are exactly 40 hex characters; anything else is rejected
+  before any storage write, so garbage tokens cannot pollute the rate-limit storage.
+- Rate limits are separate per purpose (KVS sliding window): viewing the form is limited
+  to 60 requests per 10 minutes per token, submitting proof to 10 per 10 minutes per token,
+  so ordinary page refreshes never block a location from sending its proof.
+- Responses carry a strict Content-Security-Policy (`default-src 'none'`, no external
+  resources), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and
+  `Cache-Control: no-store` as defense in depth.
 - Submission size cap: ~300 KB base64; images are validated by magic bytes (JPEG/PNG
   signatures), not by file extension.
 - Idempotency: a `submissionId` marker is written before any external call, so retries

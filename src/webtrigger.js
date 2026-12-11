@@ -10,14 +10,24 @@ import { t, pickLang, LANGS } from './i18n.js';
  * The only public surface: GET serves the location's form, POST accepts the proof. No account needed.
  * Protection: random token per location × campaign, expiry, revocation, rate limit.
  */
+/**
+ * Defense-in-depth on the public surface: the page loads no external resources, so a tight
+ * CSP costs nothing and blocks data exfiltration if an XSS is ever found here.
+ */
+const SECURITY_HEADERS = {
+  'Content-Security-Policy': ["default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'self'"],
+  'X-Content-Type-Options': ['nosniff'],
+  'Referrer-Policy': ['no-referrer'],
+  'Cache-Control': ['no-store'],
+};
 const json = (statusCode, obj) => ({
   statusCode,
-  headers: { 'Content-Type': ['application/json; charset=utf-8'] },
+  headers: { ...SECURITY_HEADERS, 'Content-Type': ['application/json; charset=utf-8'] },
   body: JSON.stringify(obj),
 });
 const html = (statusCode, body) => ({
   statusCode,
-  headers: { 'Content-Type': ['text/html; charset=utf-8'] },
+  headers: { ...SECURITY_HEADERS, 'Content-Type': ['text/html; charset=utf-8'] },
   body,
 });
 
@@ -39,9 +49,19 @@ export async function handler(event) {
     const asked = event.queryParameters?.lang?.[0];
     const requested = LANGS.includes(asked) ? asked : '';
     if (!token) return json(400, { error: 'token required' });
-    if (!(await rateLimit(token))) return json(429, { error: t(requested || 'en', 'e_busy') });
+    // Our tokens are exactly 40 hex chars. Anything else is not a token we issued: answer
+    // "invalid link" without any KVS write, so garbage tokens cannot pollute storage.
+    const isPost = (event.method || 'GET').toUpperCase() === 'POST';
+    if (!/^[0-9a-f]{40}$/.test(token)) {
+      const L = requested || 'en';
+      return isPost ? json(403, { error: t(L, 'e_link') }) : html(403, renderProofPage({ lang: L, error: t(L, 'e_link') }));
+    }
+    // Separate budgets: viewing the form is cheap and may happen often (refresh, language
+    // switch, a second look); sending a proof is the expensive, abuse-prone operation.
+    const allowed = isPost ? await rateLimit(`send:${token}`, 10) : await rateLimit(`view:${token}`, 60);
+    if (!allowed) return json(429, { error: t(requested || 'en', 'e_busy') });
 
-    if ((event.method || 'GET').toUpperCase() === 'POST') return await submitProof(token, event, requested);
+    if (isPost) return await submitProof(token, event, requested);
 
     const ctx = await loadContext(token);
     if (ctx.error) return html(403, renderProofPage({ lang: requested || 'en', error: t(requested || 'en', ctx.error) }));

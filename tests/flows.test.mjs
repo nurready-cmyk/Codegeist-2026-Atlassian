@@ -151,6 +151,8 @@ test('чужой ключ или неизвестное решение не пр
 
 test('адрес формы недоступен: дашборд открывается и объясняет, почему нет ссылок', async () => {
   const { campaign } = await campaignWithPoint();
+  const { del } = await import('../src/store.js');
+  await del('cfg:wtUrl'); // без кэша: проверяем именно живой отказ платформы
   jira.webTriggerDown = true;
   try {
     const d = await invoke('getDashboard', { campaignId: campaign.id });
@@ -318,4 +320,45 @@ test('the same photo sent by two locations reaches the reviewer as a warning', a
   const evidence = await invoke('getEvidence', { aKey: second.aKey });
   assert.deepEqual([evidence.duplicateOf.exact, evidence.duplicateOf.sameLocation], [true, false]);
   assert.match(evidence.duplicateOf.location, /^Точка /);
+});
+
+test('rate limit: просмотр формы и отправка — раздельные бюджеты', async () => {
+  const { token } = await campaignWithPoint();
+  const open = () => webtrigger({ method: 'GET', queryParameters: { token: [token] } });
+  await post(token); // 200, статус submitted
+  for (let i = 0; i < 9; i++) await post(token); // 409, но бюджет отправки расходуется
+  assert.equal((await post(token)).statusCode, 429); // бюджет отправки исчерпан
+  assert.equal((await open()).statusCode, 200); // а смотреть форму всё ещё можно
+  assert.match((await open()).body, /already sent|Proof/);
+});
+
+test('мусорный токен: 403 без записи в KVS и без rate-limit бюджета', async () => {
+  const { get } = await import('../src/store.js');
+  const junk = 'not-a-real-token';
+  const page = await webtrigger({ method: 'GET', queryParameters: { token: [junk] } });
+  assert.equal(page.statusCode, 403);
+  const sent = await webtrigger({ method: 'POST', queryParameters: { token: [junk] }, body: '{}' });
+  assert.equal(sent.statusCode, 403);
+  assert.equal(await get(`rl:view:${junk}`), null); // ни одной записи не создано
+  assert.equal(await get(`rl:send:${junk}`), null);
+});
+
+test('импорт: больше 500 строк отсекается с флагом truncated', async () => {
+  const csv = Array.from({ length: 620 }, (_, i) => `Cap ${i};City;`).join('\n');
+  const r = await invoke('importLocations', { csv });
+  assert.equal(r.created, 500);
+  assert.equal(r.truncated, true);
+});
+
+test('кампания: отклоняет отрицательный и нечисловой эффект', async () => {
+  await assert.rejects(
+    invoke('createCampaign', { name: 'X', deadline: '2026-12-01', projectKey: 'WF', upliftLow: -5, upliftHigh: 10 }),
+    /low estimate/
+  );
+  await assert.rejects(
+    invoke('createCampaign', { name: 'X', deadline: '2026-12-01', projectKey: 'WF', upliftLow: 'abc', upliftHigh: 10 }),
+    /low estimate/
+  );
+  const ok = await invoke('createCampaign', { name: 'X', deadline: '2026-12-01', projectKey: 'WF', upliftLow: '', upliftHigh: '' });
+  assert.ok(ok.campaignId);
 });

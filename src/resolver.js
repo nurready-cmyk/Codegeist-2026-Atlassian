@@ -59,14 +59,20 @@ resolver.define('createCampaign', async ({ payload }) => {
   const { name, deadline, upliftLow, upliftHigh, currency, lang, requirementsText, projectKey } = payload;
   const sourceIssueKey = String(payload.sourceIssueKey || '').trim().toUpperCase();
   await requireProjectAdmin(projectKey);
-  const requirements = String(requirementsText || '').split('\n').map((l) => l.trim()).filter(Boolean).map((label) => ({ label }));
-  if (!String(name || '').trim()) throw new Error('Enter the campaign name.');
+  const requirements = String(requirementsText || '').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 30).map((label) => ({ label: label.slice(0, 140) }));
+  const trimmedName = String(name || '').trim().slice(0, 120);
+  const low = Number(upliftLow);
+  const high = Number(upliftHigh);
+  const moneyOk = (v) => Number.isFinite(v) && v >= 0 && v <= 1_000_000_000;
+  if (!trimmedName) throw new Error('Enter the campaign name.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline || '')) throw new Error('Choose the deadline.');
-  if (Number(upliftLow) > Number(upliftHigh)) throw new Error('The low estimate is larger than the high estimate.');
+  if (upliftLow !== undefined && upliftLow !== null && upliftLow !== '' && !moneyOk(low)) throw new Error('The low estimate must be a number from 0 to 1,000,000,000.');
+  if (upliftHigh !== undefined && upliftHigh !== null && upliftHigh !== '' && !moneyOk(high)) throw new Error('The high estimate must be a number from 0 to 1,000,000,000.');
+  if (low > high) throw new Error('The low estimate is larger than the high estimate.');
   if (sourceIssueKey && !(/^[A-Z][A-Z0-9_]*-\d+$/.test(sourceIssueKey) && (await canSeeIssue(sourceIssueKey)))) {
     throw new Error(`Issue ${sourceIssueKey} was not found or you have no access to it.`);
   }
-  const campaign = await createCampaignRecord({ name: name.trim(), deadline, upliftLow, upliftHigh, currency, lang, requirements, projectKey, sourceIssueKey });
+  const campaign = await createCampaignRecord({ name: trimmedName, deadline, upliftLow: low || 0, upliftHigh: high || 0, currency, lang, requirements, projectKey, sourceIssueKey });
   return { campaignId: campaign.id };
 });
 
@@ -92,14 +98,24 @@ resolver.define('getDashboard', async ({ payload }) => {
   const overview = await campaignOverview(campaign);
 
   // The app asks Forge for the form address itself: a judge's site has no CLI access.
+  // Cached for 5 minutes: the URL is stable per installation, and the dashboard is reloaded
+  // after every review action — a fresh GraphQL call each time made every click feel slow.
   let base = '';
   let linkError = false;
   if (canManage) {
-    try {
-      base = await webTrigger.getUrl('proof');
-    } catch (e) {
-      console.error('web trigger url failed', e);
-      linkError = true;
+    const cached = await get('cfg:wtUrl');
+    const fresh = cached && Date.now() - new Date(cached.at).getTime() < 5 * 60_000;
+    if (fresh) {
+      base = cached.url;
+    } else {
+      try {
+        base = await webTrigger.getUrl('proof');
+        await set('cfg:wtUrl', { url: base, at: new Date().toISOString() });
+      } catch (e) {
+        console.error('web trigger url failed', e);
+        if (cached?.url) base = cached.url; // a platform blip must not hide working links
+        else linkError = true;
+      }
     }
   }
 

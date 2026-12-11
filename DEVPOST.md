@@ -54,7 +54,9 @@ blockers never reach the team that can remove them, and "done" is taken on faith
 - **Rovo agent with two actions**, sharing the dashboard's calculation code.
 - Jira REST: writes as the app; permission checks and photo reads as the user.
 
-The app declares no external hosts or remotes.
+The app declares no external hosts or remotes: compute and storage stay on Atlassian
+infrastructure, so Wavefront is eligible for the **Runs on Atlassian** badge — no customer
+data ever leaves their Jira site.
 
 ## Why Forge and Jira
 

@@ -33,6 +33,9 @@ export async function scheduleReaudit(campaign, assignment, aKey, random = Math.
 /** Один и тот же обработчик для daily-триггера и ручной кнопки «запустить сейчас» (честное демо). */
 export async function processDueReaudits() {
   const processed = [];
+  // Очереди старше 14 дней уже не нужны: статистика смотрит 14 дней назад (overview.js),
+  // а ключи KVS без очистки копились бы вечно.
+  for (let i = 15; i < 22; i++) await del(`reaudit:due:${todayKey(new Date(Date.now() - i * 86400000))}`);
   // Берём сегодня и 7 дней назад — на случай пропущенных запусков триггера.
   for (let i = 0; i < 8; i++) {
     const day = todayKey(new Date(Date.now() - i * 86400000));

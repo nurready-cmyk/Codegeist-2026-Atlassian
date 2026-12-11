@@ -45,7 +45,8 @@ export async function createCampaignRecord({ name, deadline, upliftLow, upliftHi
     `${t(L, 'j_campaign')}\n${t(L, 'j_deadline')}: ${deadline}\n${t(L, 'j_effect')}: ${low}–${high} ${cur}\n${t(L, 'j_reqs')}:\n${requirements.map((r, i) => `${i + 1}. ${r.label}`).join('\n')}`
   );
   const campaign = {
-    id: `c${Date.now()}`, epicKey, name, deadline, upliftLow: low, upliftHigh: high, currency: cur, lang: L,
+    // Random suffix: two campaigns created in the same millisecond must not overwrite each other.
+    id: `c${Date.now()}${crypto.randomUUID().slice(0, 4)}`, epicKey, name, deadline, upliftLow: low, upliftHigh: high, currency: cur, lang: L,
     requirements, projectKey, demo, createdAt: new Date().toISOString(),
   };
   await set(`campaign:${campaign.id}`, campaign);
@@ -156,20 +157,28 @@ export async function routeCause(campaign, assignment, proof) {
   return { routed: 'store', issueKey: assignment.issueKey };
 }
 
-/** CSV import: name;region;contact, one location per line. */
+/**
+ * CSV import: name;region;contact, one location per line.
+ * Capped at IMPORT_MAX lines per call: one resolver call must finish quickly, and a huge
+ * paste fails fast with a clear message instead of timing out halfway through.
+ */
+export const IMPORT_MAX = 500;
+
 export async function importLocationsFlow(csv) {
-  const lines = String(csv || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const all = String(csv || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const lines = all.slice(0, IMPORT_MAX);
+  const truncated = all.length > IMPORT_MAX;
   let created = 0, skipped = 0;
   const items = [];
   for (const line of lines) {
-    const [name, region = '', contact = ''] = line.split(/[;\t]/).map((s) => s.trim());
+    const [name, region = '', contact = ''] = line.split(/[;\t]/).map((s) => s.trim().slice(0, 120));
     if (!name) continue;
     const base = `loc_${name.toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '_')}`;
     let id = base;
     const existing = await get(`location:${id}`);
     if (existing) {
       if (existing.name === name) { skipped++; continue; }
-      id = `${base}_${Date.now().toString(36)}`;
+      id = `${base}_${Date.now().toString(36)}${crypto.randomUUID().slice(0, 4)}`;
     }
     const loc = { id, name, region, contact };
     await set(`location:${id}`, loc);
@@ -177,5 +186,5 @@ export async function importLocationsFlow(csv) {
     items.push(loc);
     created++;
   }
-  return { created, skipped, items };
+  return { created, skipped, truncated, items };
 }

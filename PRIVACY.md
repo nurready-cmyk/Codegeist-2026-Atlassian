@@ -43,8 +43,8 @@ and proof photo attachments, created via the Jira REST API with the `wavefront` 
 
 - Proof links are capability URLs: anyone holding a link can view that location's form
   and submit proof for it. Links are random, expire after 30 days, are rate-limited
-  (10 requests per 10 minutes per link), and a project administrator can revoke or replace
-  them in the dashboard.
+  (form views: 60 per 10 minutes per link; proof submissions: 10 per 10 minutes per link),
+  and a project administrator can revoke or replace them in the dashboard.
 - Proof photos, checklist results and comments are shown in the dashboard to users who can
   browse the campaign's Jira project.
 - The Wavefront Analyst Rovo agent receives campaign names, location names, statuses, causes
