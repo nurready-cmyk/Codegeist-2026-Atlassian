@@ -45,7 +45,7 @@ export async function createCampaignRecord({ name, deadline, upliftLow, upliftHi
     `${t(L, 'j_campaign')}\n${t(L, 'j_deadline')}: ${deadline}\n${t(L, 'j_effect')}: ${low}–${high} ${cur}\n${t(L, 'j_reqs')}:\n${requirements.map((r, i) => `${i + 1}. ${r.label}`).join('\n')}`
   );
   const campaign = {
-    id: `c${Date.now()}`, epicKey, name, deadline, upliftLow: low, upliftHigh: high, currency: cur, lang: L,
+    id: `c${Date.now()}${crypto.randomUUID().slice(0, 4)}`, epicKey, name, deadline, upliftLow: low, upliftHigh: high, currency: cur, lang: L,
     requirements, projectKey, demo, createdAt: new Date().toISOString(),
   };
   await set(`campaign:${campaign.id}`, campaign);
