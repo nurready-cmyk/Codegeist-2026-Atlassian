@@ -30,8 +30,11 @@ blockers never reach the team that can remove them, and "done" is taken on faith
   day per location. Wavefront opens an epic and one task per location.
 - **Proof from any phone, no login.** Each location has a personal link, sent with one tap
   in WhatsApp. Checklist, reason if something is not done, photo.
-- **Review against evidence.** The reviewer sees the photo next to the checklist, then
-  accepts or sends it back; the location sees the reason on the same link.
+- **The rollout wave.** One picture: every location is a dot; those inside the line have an
+  accepted proof, one ring per day.
+- **Review against a reference.** Head office uploads how it should look. The location sees it
+  on the form; the reviewer compares both side by side, then accepts or sends it back with a
+  reason shown on the same link.
 - **Reused photos are flagged.** A forwarded or resized copy of an earlier photo raises a
   warning for the reviewer.
 - **Silent locations get reminded** with one tap in WhatsApp.
@@ -49,7 +52,7 @@ blockers never reach the team that can remove them, and "done" is taken on faith
 - **Custom UI global page** for head office and an **issue context panel**, English and Russian.
 - **Web trigger** for the public mobile form: random expiring tokens that can be revoked,
   rate limit, image signature check, protection against double submission.
-- **Forge KVS** for campaigns, assignments and tokens. Photos stay in Jira as attachments.
+- **Forge KVS** for campaigns, assignments and tokens. Proof photos stay in Jira as attachments.
 - **Scheduled trigger** for re-audits.
 - **Rovo agent with two actions**, sharing the dashboard's calculation code.
 - Jira REST: writes as the app; permission checks and photo reads as the user.

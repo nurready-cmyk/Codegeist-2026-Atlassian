@@ -7,7 +7,7 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const jsonInScript = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
 
 /** Mobile proof form. The photo is compressed on the device (max 1200px, JPEG 0.7). */
-export function renderProofPage({ lang = 'en', token = '', campaign, location, already = false, sentBack = null, error = '' }) {
+export function renderProofPage({ lang = 'en', token = '', campaign, location, already = false, sentBack = null, error = '', reference = '' }) {
   const L = pickLang(lang);
   const T = (k) => esc(t(L, k));
   const other = L === 'en' ? 'ru' : 'en';
@@ -25,6 +25,7 @@ export function renderProofPage({ lang = 'en', token = '', campaign, location, a
 <title>${T('p_title')}</title>
 <style>
   :root { color-scheme: dark; }
+  .ref { display:block; max-width:100%; border-radius:10px; margin-top:10px; border:2px solid #35b8ae; }
   body { margin:0; font:16px/1.45 -apple-system, 'Segoe UI', Roboto, sans-serif; background:#101418; color:#e8eaed; }
   main { max-width:480px; margin:0 auto; padding:20px 16px 40px; }
   h1 { font-size:21px; margin:0 0 4px; }
@@ -51,6 +52,7 @@ ${error ? `<div class="err">${esc(error)}</div>` : already ? `${langLink}<div cl
   ${sentBack === null ? '' : `<div class="err" style="margin:0 0 14px"><b>${T('p_sent_back')}</b>${sentBack ? `<br />${esc(sentBack)}` : ''}</div>`}
   <div class="sub">${T('p_location')}: <b>${esc(location?.name || '')}</b> · ${T('p_due')}: ${esc(campaign.deadline)}</div>
   <form id="f">
+    ${/^[A-Za-z0-9+/=]+$/.test(reference) ? `<div class="card"><b>${T('p_reference')}</b><img class="ref" alt="" src="data:image/${reference.startsWith('iVBOR') ? 'png' : 'jpeg'};base64,${reference}" /></div>` : ''}
     <div class="card"><b>${T('p_done')}</b>${reqs || `<div class="hint">${T('p_no_reqs')}</div>`}</div>
     <div class="card">
       <b>${T('p_why')}</b>

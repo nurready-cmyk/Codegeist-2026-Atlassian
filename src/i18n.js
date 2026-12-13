@@ -16,7 +16,7 @@ const en = {
   st_assigned: 'No proof yet', st_submitted: 'Waiting for review', st_verified: 'Verified',
   st_rejected: 'Rejected', st_reaudit_pending: 'Re-audit open', st_reaudit_passed: 'Passed re-audit', st_reaudit_failed: 'Failed re-audit',
   // proof page
-  p_sent_back: 'The head office sent this back. Please redo and send again.', m_remind: 'Reminder: we are still waiting for your proof', p_title: 'Proof of execution', p_location: 'Location', p_due: 'Due', p_done: 'What is done at your location:',
+  p_reference: 'It should look like this:', p_sent_back: 'The head office sent this back. Please redo and send again.', m_remind: 'Reminder: we are still waiting for your proof', p_title: 'Proof of execution', p_location: 'Location', p_due: 'Due', p_done: 'What is done at your location:',
   p_no_reqs: 'No requirements listed', p_why: 'If something is NOT done, why:', p_all_done: 'Everything is done',
   p_comment: 'Comment (optional)', p_photo: 'Photo proof:', p_photo_hint: 'The photo is compressed on your phone and attached to the head office task.',
   p_send: 'Send proof', p_sending: 'Sending…', p_note: 'By pressing Send you confirm the information is accurate.',
@@ -46,7 +46,7 @@ const ru = {
   cause_other: 'Другое (комментарий)',
   st_assigned: 'Нет доказательства', st_submitted: 'Ждёт проверки', st_verified: 'Подтверждено',
   st_rejected: 'Отклонено', st_reaudit_pending: 'Идёт ре-аудит', st_reaudit_passed: 'Ре-аудит пройден', st_reaudit_failed: 'Ре-аудит провален',
-  p_sent_back: 'Офис вернул подтверждение. Исправьте и отправьте заново.', m_remind: 'Напоминание: ждём ваше подтверждение', p_title: 'Подтверждение внедрения', p_location: 'Точка', p_due: 'Внедрить до', p_done: 'Что внедрено на вашей точке:',
+  p_reference: 'Должно выглядеть так:', p_sent_back: 'Офис вернул подтверждение. Исправьте и отправьте заново.', m_remind: 'Напоминание: ждём ваше подтверждение', p_title: 'Подтверждение внедрения', p_location: 'Точка', p_due: 'Внедрить до', p_done: 'Что внедрено на вашей точке:',
   p_no_reqs: 'Требования не заданы', p_why: 'Если что-то НЕ внедрено — причина:', p_all_done: 'Всё внедрено',
   p_comment: 'Комментарий (необязательно)', p_photo: 'Фото-доказательство:', p_photo_hint: 'Фото сжимается на устройстве и прикрепляется к задаче офиса.',
   p_send: 'Отправить подтверждение', p_sending: 'Отправка…', p_note: 'Нажимая «Отправить», вы подтверждаете достоверность данных.',

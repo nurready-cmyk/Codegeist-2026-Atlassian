@@ -2,6 +2,7 @@
 import { invoke, router } from '@forge/bridge';
 import { t, causeLabel, money, CURRENCIES, pickLang } from '../src/i18n.js';
 import { UI } from './strings.js';
+import { waveLayout, REACH_RADIUS, WAVE_SIZE } from './wave.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,6 +14,7 @@ const u = (k) => UI[lang][k] ?? UI.en[k] ?? k;
 let boot = null;
 let dash = null;
 let pending = null; // { campaignId, ids } of a campaign whose locations are not all added yet
+let reference = ''; // data URI of the campaign's reference photo
 
 const say = (text, isError = false) => {
   $('msg').textContent = text;
@@ -53,34 +55,86 @@ function renderPicks() {
 }
 
 async function loadDash() {
-  dash = await invoke('getDashboard', { campaignId: $('campaignSelect').value });
+  const campaignId = $('campaignSelect').value;
+  dash = await invoke('getDashboard', { campaignId });
+  reference = dash.campaign.hasReference ? (await invoke('getReference', { campaignId })).photo : '';
   render();
+}
+
+const WAVE_KINDS = ['done', 'recheck', 'review', 'blocked', 'silent'];
+const shortDate = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString(lang, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const meter = (label, n, max, value = n, cls = '') =>
+  `<div class="meter ${cls}"><span>${label}</span><span class="track"><i style="width:${max ? Math.round((n / max) * 100) : 0}%"></i></span><b>${value}</b></div>`;
+
+function renderStats() {
+  const d = dash;
+  const k = d.kpi;
+  const cash = (n) => money(n, d.campaign.currency, lang);
+  const left = Math.round((Date.parse(d.campaign.deadline) - Date.parse(new Date().toISOString().slice(0, 10))) / 864e5);
+  const low = d.queue.reduce((sum, p) => sum + p.exposure.low, 0);
+  const high = d.queue.reduce((sum, p) => sum + p.exposure.high, 0);
+  const stat = (label, value, cls = '') => `<div class="stat ${cls}"><span>${label}</span><b>${value}</b></div>`;
+  $('stats').innerHTML = stat(u('u_reached'), `${k.verified} / ${k.total}`, k.total && k.verified === k.total ? 'good' : '')
+    + stat(u(left < 0 ? 'u_days_over' : 'u_days_left'), Math.abs(left), left < 0 && k.verified < k.total ? 'bad' : '')
+    + (high ? stat(u('u_money'), `${cash(low)} – ${cash(high)}`, 'bad money') : '');
+}
+
+function renderWave() {
+  const { rings, dots } = waveLayout(dash.points);
+  const c = WAVE_SIZE / 2;
+  const circle = (radius, extra) => `<circle cx="${c}" cy="${c}" r="${radius}" fill="none" ${extra}/>`;
+  const name = Object.fromEntries(dash.points.map((p) => [p.aKey, p]));
+  $('wave').innerHTML = rings.map((ring) => circle(ring.radius, 'stroke="var(--line)" stroke-width="1.5"')
+      + `<text x="${c}" y="${c - ring.radius - 12}" text-anchor="middle">${esc(shortDate(ring.day))}</text>`).join('')
+    + circle(REACH_RADIUS, 'stroke="var(--acc)" stroke-width="2.5"')
+    + `<text x="${c}" y="${c - REACH_RADIUS - 12}" text-anchor="middle">${u('u_wave_line')}</text>`
+    + `<circle cx="${c}" cy="${c}" r="30" fill="var(--text)"/><text x="${c}" y="${c + 4}" text-anchor="middle" style="fill:var(--card);font-weight:700">${u('u_hq_center')}</text>`
+    + dots.map((dot) => `<circle class="dot ${dot.kind}" cx="${dot.x}" cy="${dot.y}" r="${dot.r}" tabindex="0" role="button" data-act="dot" data-key="${esc(dot.aKey)}"><title>${esc(name[dot.aKey].location)}</title></circle>`).join('');
+  const present = Object.fromEntries(WAVE_KINDS.map((kind) => [kind, dots.filter((d) => d.kind === kind).length]));
+  $('legend').innerHTML = WAVE_KINDS.filter((kind) => present[kind])
+    .map((kind) => `<span><i class="${kind}"></i>${u(`u_w_${kind}`)} ${present[kind]}</span>`).join('');
+  $('waveInfo').textContent = u('u_wave_hint');
+}
+
+function renderToday() {
+  const d = dash;
+  const todo = (cls, title, button) => `<div class="todo ${cls}"><span>${title}</span>${button}</div>`;
+  const show = (target) => `<button class="small" data-act="goto" data-target="${target}">${u('u_td_show')}</button>`;
+  const count = (n, label) => `<b class="n">${n}</b>${label}`;
+  const waiting = d.points.filter((p) => p.waitingForLocation).length;
+  const reviews = d.points.filter((p) => p.status === 'submitted').length;
+  const rechecks = d.points.filter((p) => p.status === 'reaudit_pending').length;
+  $('today').innerHTML = [...d.hqClusters].sort((x, y) => y.count - x.count).slice(0, 2).map((cl) => todo('bad',
+      `<b class="n">${cl.count}</b>${esc(causeLabel(lang, cl.code))}`,
+      cl.taskKey ? `<button class="small primary" data-act="issue" data-issue="${esc(cl.taskKey)}">${u('u_td_open')}</button>` : '')).join('')
+    + (reviews ? todo('warn', count(reviews, u('u_td_review')), show('reviewCard')) : '')
+    + (waiting ? todo('', count(waiting, u('u_td_silent')), show('waitingCard')) : '')
+    + (rechecks ? todo('info', count(rechecks, u('u_td_reaudit')), show('reauditCard')) : '')
+    || `<div class="dim">${u('u_td_none')}</div>`;
+}
+
+function renderReference() {
+  const button = (label) => (dash.canManage ? `<button class="small" data-act="pickReference">${label}</button>` : '');
+  $('reference').innerHTML = reference
+    ? `<img data-act="zoom" alt="${esc(u('u_reference'))}" src="${esc(reference)}" />${button(u('u_ref_replace'))}`
+    : `<div class="none dim">${u('u_ref_none')}</div>${button(u('u_ref_add'))}`;
 }
 
 function render() {
   const d = dash;
-  const k = d.kpi;
   const cash = (n) => money(n, d.campaign.currency, lang);
   const manage = (html) => (d.canManage ? html : `<span class="dim">${u('u_admin_only')}</span>`);
   const byStatus = (s) => d.points.filter((p) => p.status === s);
   const none = (key) => `<div class="dim">${u(key)}</div>`;
 
-  const C = 2 * Math.PI * 52;
-  $('verRing').setAttribute('stroke-dasharray', `${(k.ver / 100) * C} ${C}`);
-  $('verText').textContent = `${k.ver}%`;
-  $('kpis').innerHTML = [
-    [k.total, 'u_k_total', ''], [k.verified, 'u_k_verified', 'good'], [k.submitted, 'u_k_submitted', 'warn'],
-    [k.silent + k.rejected, 'u_k_silent', ''], [k.systemicHqCauses, 'u_k_hq', k.systemicHqCauses ? 'bad' : 'good'],
-    [k.reauditFailed, 'u_k_failed', k.reauditFailed ? 'bad' : 'good'],
-  ].map(([n, key, cls]) => `<div class="kpi ${cls}"><div class="n">${n}</div><div class="l">${u(key)}</div></div>`).join('');
-
-  $('grid').innerHTML = d.points.map((p) => `<div class="sq ${esc(p.status)}" title="${esc(p.location)} — ${esc(t(lang, `st_${p.status}`))}"></div>`).join('');
-  $('legend').innerHTML = ['assigned', 'submitted', 'verified', 'rejected', 'reaudit_pending', 'reaudit_passed', 'reaudit_failed']
-    .map((s) => `<span><i class="sw ${s}"></i>${esc(t(lang, `st_${s}`))}</span>`).join('');
+  renderStats();
+  renderWave();
+  renderToday();
+  renderReference();
 
   const waiting = byStatus('submitted');
   $('verify').innerHTML = waiting.map((p) => `
-    <div class="proof" data-card="${esc(p.aKey)}">
+    <div class="proof ${p.causeCode ? 'blockedProof' : ''}" data-card="${esc(p.aKey)}">
       <div class="photo dim">${u('u_loading')}</div>
       <div class="body">
         <div><b>${esc(p.location)}</b> <span class="dim">${esc(p.region || '')}</span></div>
@@ -97,25 +151,37 @@ function render() {
   $('sourceLine').innerHTML = source ? `${u('u_shipped_in')} <button class="small" data-act="issue" data-issue="${esc(source)}">${esc(source)}</button>` : '';
 
   $('waiting').innerHTML = d.points.filter((p) => p.waitingForLocation).sort((x, y) => y.exposure.high - x.exposure.high).map((p) => `
-    <div class="item" data-card="${esc(p.aKey)}" style="flex-wrap:wrap;align-items:center">
+    <div class="item" data-card="${esc(p.aKey)}">
       <span>${esc(p.location)} <span class="dim">${esc(t(lang, `st_${p.status}`))}${p.remindedAt ? ` · ${u('u_reminded')} ${esc(p.remindedAt.slice(0, 10))}` : ''}</span></span>
       ${p.proofUrl ? `<button class="small" data-act="remind">${u('u_remind')}</button>` : ''}
     </div>`).join('') || none('u_no_waiting');
 
-  $('sysList').innerHTML = d.hqClusters.map((c) => `
-    <div class="item"><span><b>${esc(causeLabel(lang, c.code))}</b><br/><span class="dim">${esc(c.locations.join(', '))}</span></span>
-      <span class="tag hq">${u('u_points')}: ${c.count}</span></div>`).join('') || none('u_no_systemic');
+  const clusters = [...d.hqClusters].sort((x, y) => y.count - x.count);
+  $('sysList').innerHTML = clusters.map((c) => meter(
+    `${esc(causeLabel(lang, c.code))}<br/><span class="dim">${esc(c.locations.join(', '))}</span>`, c.count, clusters[0].count, c.count, 'bad')).join('') || none('u_no_systemic');
 
-  const max = Math.max(1, ...d.queue.map((p) => p.exposure.high));
-  $('queue').innerHTML = d.queue.slice(0, 10).map((p) => `
-    <div class="item" style="display:block">
-      <div style="display:flex;justify-content:space-between;gap:10px">
-        <span>${esc(p.location)} ${p.causeCode ? `<span class="tag ${p.causeHQ ? 'hq' : 'store'}">${u(p.causeHQ ? 'u_hq' : 'u_store')}</span>` : ''}<br/>
-        <span class="dim">${esc(p.causeCode ? causeLabel(lang, p.causeCode) : t(lang, `st_${p.status}`))} · ${p.exposure.days} ${u('u_overdue')}</span></span>
-        <span>${cash(p.exposure.low)} – ${cash(p.exposure.high)}</span>
-      </div>
-      <div class="bar"><i style="width:${Math.round((p.exposure.high / max) * 100)}%"></i></div>
-    </div>`).join('') || none('u_all_verified');
+  // Money by reason: locations overdue by the same days would otherwise draw identical bars.
+  const reasons = new Map();
+  for (const p of d.queue) {
+    const label = p.causeCode ? causeLabel(lang, p.causeCode) : t(lang, `st_${p.status}`);
+    const r = reasons.get(label) || { label, names: [], low: 0, high: 0 };
+    r.names.push(p.location);
+    r.low += p.exposure.low;
+    r.high += p.exposure.high;
+    reasons.set(label, r);
+  }
+  const ranked = [...reasons.values()].sort((x, y) => y.high - x.high || y.names.length - x.names.length);
+  const max = Math.max(1, ...ranked.map((r) => r.high));
+  $('queue').innerHTML = ranked.map((r) => meter(
+    `${esc(r.label)}<br/><span class="dim">${esc(r.names.join(', '))}</span>`,
+    r.high, max, `${cash(r.low)} – ${cash(r.high)}`, 'bad')).join('') || none('u_all_verified');
+
+  const accepted = d.points.filter((p) => p.status === 'verified' || p.status.startsWith('reaudit_')).length;
+  const total = d.kpi.total;
+  $('funnel').innerHTML = [
+    ['u_f_assigned', total], ['u_f_responded', total - d.points.filter((p) => p.status === 'assigned').length],
+    ['u_f_accepted', accepted], ['u_f_checked', d.trust.sample], ['u_f_held', d.trust.passed],
+  ].map(([key, n]) => meter(u(key), n, total)).join('');
 
   $('reaudit').innerHTML = byStatus('reaudit_pending').map((p) => `
     <div class="item" data-card="${esc(p.aKey)}" style="flex-wrap:wrap"><span>${esc(p.location)}</span>
@@ -126,6 +192,29 @@ function render() {
     : none('u_trust_empty');
 
   renderLinks();
+}
+
+/** Re-encodes the picture on this device so it fits the app storage. */
+async function shrink(file) {
+  const bitmap = await createImageBitmap(file).catch(() => { throw new Error(u('u_ref_bad')); });
+  for (const [side, quality] of [[900, 0.75], [720, 0.65], [560, 0.55]]) {
+    const k = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * k);
+    canvas.height = Math.round(bitmap.height * k);
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const base64 = canvas.toDataURL('image/jpeg', quality).split(',')[1];
+    if (base64.length <= 200_000) return base64;
+  }
+  throw new Error(u('u_ref_bad'));
+}
+
+/** A proof opens next to the reference, so the two can be compared. */
+function zoomIn(img) {
+  const figure = (src, label) => `<figure><img alt="" src="${esc(src)}" />${label}</figure>`;
+  const isProof = Boolean(img.closest('.proof'));
+  $('zoom').innerHTML = (reference ? figure(reference, u('u_reference')) : '') + (isProof ? figure(img.src, u('u_your_proof')) : '');
+  $('zoom').style.display = 'flex';
 }
 
 function renderLinks() {
@@ -229,7 +318,14 @@ const ACTIONS = {
   setup: () => { $('setup').hidden = false; $('setup').scrollIntoView(); },
   demo: (b) => loadDemo($(b.dataset.key).value.trim()),
   issue: (b) => router.open(`/browse/${b.dataset.issue}`),
-  zoom: (img) => { $('zoom').querySelector('img').src = img.src; $('zoom').style.display = 'flex'; },
+  zoom: zoomIn,
+  goto: (b) => $(b.dataset.target).scrollIntoView({ behavior: 'smooth', block: 'start' }),
+  pickReference: () => $('refFile').click(),
+  dot: (el) => {
+    const p = dash.points.find((x) => x.aKey === el.dataset.key);
+    $('wave').querySelectorAll('.dot').forEach((d) => d.classList.toggle('on', d === el));
+    $('waveInfo').innerHTML = `<b>${esc(p.location)}</b><span>${esc(p.causeCode && p.status !== 'verified' ? causeLabel(lang, p.causeCode) : t(lang, `st_${p.status}`))}</span><button class="small" data-act="issue" data-issue="${esc(p.issueKey)}">${esc(p.issueKey)}</button>`;
+  },
   evidence: (b, aKey) => showEvidence(aKey),
   accept: async (b, aKey) => { await invoke('verifyProof', { aKey, decision: 'accept' }); await loadDash(); },
   askReject: (b, aKey, box) => askReason(box, u('u_reason'), 'reject'),
@@ -269,6 +365,17 @@ document.addEventListener('click', (e) => {
   act(el.tagName === 'BUTTON' ? el : null, async () => ACTIONS[el.dataset.act](el, box?.dataset.card, box));
 });
 $('zoom').onclick = () => { $('zoom').style.display = 'none'; };
+$('wave').addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.act === 'dot') { e.preventDefault(); ACTIONS.dot(e.target); }
+});
+$('refFile').onchange = () => act(null, async () => {
+  const file = $('refFile').files[0];
+  if (!file) return;
+  await invoke('setReference', { campaignId: dash.campaign.id, photoBase64: await shrink(file) });
+  $('refFile').value = '';
+  await loadDash();
+  say(u('u_ref_saved'));
+});
 $('campaignSelect').onchange = () => act(null, loadDash);
 $('btnSetup').onclick = () => { $('setup').hidden = !$('setup').hidden; };
 $('btnReaudit').onclick = () => act($('btnReaudit'), async () => {

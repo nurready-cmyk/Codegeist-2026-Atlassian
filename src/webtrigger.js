@@ -48,6 +48,7 @@ export async function handler(event) {
     const { assignment, campaign, location } = ctx;
     return html(200, renderProofPage({
       lang: requested || pickLang(campaign.lang), token, campaign, location,
+      reference: (await get(`reference:${campaign.id}`)) || '',
       already: !canSubmitProof(assignment.status),
       sentBack: ['rejected', 'reaudit_failed'].includes(assignment.status) ? assignment.rejectNote || '' : null,
     }));

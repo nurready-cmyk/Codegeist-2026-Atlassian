@@ -16,6 +16,8 @@ stores, coffee shops or service points. Atlassian Codegeist 2026 · Specialized 
 6. A panel on the Jira issue that shipped the change shows how many locations it reached.
 7. A reused photo is flagged for the reviewer; silent locations can be reminded in one tap.
 8. The **Wavefront Analyst** Rovo agent answers "how is the rollout going?".
+9. Head office adds a **reference photo** ("this is what done looks like"). Staff see it on their
+   form, and the reviewer compares each proof with it side by side.
 
 The interface is available in English and Russian; currency is USD, EUR, GBP or KZT.
 
@@ -25,7 +27,7 @@ You need a Jira Cloud site where you are a Jira administrator, and a project tha
 `Epic` and `Task` issue types and the `Relates` link type (the defaults of an English site).
 
 1. Install the app, open **Apps → Wavefront**, and allow access if Jira asks.
-2. Type the project key and press **Load demo data**. You get 12 labeled demo locations in
+2. Type the project key and press **Load demo data**. The **rollout wave** shows 12 labeled demo locations in
    different states. This creates real Jira issues in that project.
 3. Click **Rollout of …** at the top: the demo release task opens. In its right-hand column
    open **Wavefront rollout** to see how far it got. Then return to the app.

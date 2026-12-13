@@ -17,6 +17,9 @@ describes what data the app handles, where it lives, and who can see it.
   code, an optional comment (max 500 characters), timestamps. **Photos are not stored in
   app storage** — they are uploaded as attachments to Jira issues and live in the
   customer's Jira site.
+- An optional **reference photo** per campaign ("how it should look"), uploaded by a project
+  administrator and kept in app storage. Anyone holding a location link of that campaign sees
+  it, so it must not contain people or confidential information.
 - A fingerprint of each proof photo (a file checksum and a 256-bit picture summary from which
   the photo cannot be viewed), kept for the last 400 photos per project to warn about reuse.
 - Random access tokens for proof links, with expiry dates and an `active` flag.

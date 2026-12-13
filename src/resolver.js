@@ -10,6 +10,7 @@ import { scheduleReaudit, processDueReaudits, closeReaudit } from './reaudit.js'
 import { addComment, readAttachment, canSeeIssue } from './jira.js';
 import { startDemo, finishDemo, resetDemoFlow } from './demo.js';
 import { isJiraAdmin, projectAccess, requireJiraAdmin, requireProjectAdmin } from './authz.js';
+import { isValidImage } from './validate.js';
 import { t } from './i18n.js';
 
 // CJS package: under strict ESM the default import is module.exports and the class is in .default.
@@ -107,7 +108,7 @@ resolver.define('getDashboard', async ({ payload }) => {
     const point = {
       aKey, location: loc.name, region: loc.region, status: a.status, causeCode: a.causeCode,
       causeHQ: a.causeCode ? isHQCause(a.causeCode) : null, exposure, issueKey: a.issueKey,
-      waitingForLocation: canSubmitProof(a.status), remindedAt: a.remindedAt || null,
+      waitingForLocation: canSubmitProof(a.status), remindedAt: a.remindedAt || null, verifiedAt: a.verifiedAt || null,
     };
     if (!canManage) return point;
     // A link is the right to submit for the location, and the contact is personal data: admins only.
@@ -129,13 +130,37 @@ resolver.define('getDashboard', async ({ payload }) => {
     campaign: {
       id: campaign.id, name: campaign.name, deadline: campaign.deadline, epicKey: campaign.epicKey,
       currency: campaign.currency, lang: campaign.lang, demo: campaign.demo, sourceIssueKey: campaign.sourceIssueKey || '',
+      hasReference: Boolean(await get(`reference:${campaign.id}`)),
     },
     kpi: { ...overview.counts, ver: overview.ver, systemicHqCauses: overview.hqClusters.length },
-    hqClusters: overview.hqClusters,
+    hqClusters: await inChunks(overview.hqClusters, async (c) => ({ ...c, taskKey: (await get(`hqtask:${campaign.id}:${c.code}`)) || '' })),
     points,
     queue: points.filter((p) => !isVerified(p.status)).sort((x, y) => y.exposure.high - x.exposure.high),
     trust: overview.spotReaudit,
   };
+});
+
+/* ---------- Reference photo ---------- */
+
+// "This is what done looks like": head office's own sample, shown on the location's form and next to each proof.
+const REFERENCE_LIMIT = 200_000; // base64 characters; a KVS value holds a little more
+
+resolver.define('setReference', async ({ payload }) => {
+  const campaign = await loadCampaign(payload.campaignId);
+  await requireProjectAdmin(campaign.projectKey);
+  const photo = String(payload.photoBase64 || '');
+  if (photo.length > REFERENCE_LIMIT) throw new Error('The picture is too large.');
+  if (photo && !isValidImage(Buffer.from(photo, 'base64'))) throw new Error('This file is not a JPEG or PNG picture.');
+  await set(`reference:${campaign.id}`, photo);
+  return { ok: true };
+});
+
+resolver.define('getReference', async ({ payload }) => {
+  const campaign = await loadCampaign(payload.campaignId);
+  const { canView } = await projectAccess(campaign.projectKey);
+  if (!canView) throw new Error('Not allowed: you have no access to the campaign project.');
+  const photo = await get(`reference:${campaign.id}`);
+  return { photo: photo ? `data:image/${photo.startsWith('iVBOR') ? 'png' : 'jpeg'};base64,${photo}` : '' };
 });
 
 /* ---------- Review ---------- */

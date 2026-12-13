@@ -319,3 +319,23 @@ test('the same photo sent by two locations reaches the reviewer as a warning', a
   assert.deepEqual([evidence.duplicateOf.exact, evidence.duplicateOf.sameLocation], [true, false]);
   assert.match(evidence.duplicateOf.location, /^Точка /);
 });
+
+test('reference photo: project admin sets it, viewers and the location see it, bad files refused', async () => {
+  const { campaign, token } = await campaignWithPoint();
+  const open = async () => (await webtrigger({ method: 'GET', queryParameters: { token: [token], lang: ['en'] } })).body;
+  assert.ok(!(await open()).includes('It should look like this'));
+
+  jira.granted = VIEWER;
+  await assert.rejects(invoke('setReference', { campaignId: campaign.id, photoBase64: JPEG }), /Not allowed/);
+  jira.granted = PROJECT_ADMIN;
+  await assert.rejects(invoke('setReference', { campaignId: campaign.id, photoBase64: Buffer.from('<svg>').toString('base64') }), /not a JPEG/);
+  await assert.rejects(invoke('setReference', { campaignId: campaign.id, photoBase64: 'A'.repeat(200_001) }), /too large/);
+  await invoke('setReference', { campaignId: campaign.id, photoBase64: JPEG });
+
+  jira.granted = VIEWER;
+  assert.equal((await invoke('getReference', { campaignId: campaign.id })).photo, `data:image/jpeg;base64,${JPEG}`);
+  assert.equal((await invoke('getDashboard', { campaignId: campaign.id })).campaign.hasReference, true);
+  assert.ok((await open()).includes(`data:image/jpeg;base64,${JPEG}`));
+  jira.granted = [];
+  await assert.rejects(invoke('getReference', { campaignId: campaign.id }), /Not allowed/);
+});

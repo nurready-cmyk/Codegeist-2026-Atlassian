@@ -28,6 +28,9 @@ verification, rejection, re-audit closure, and proof links require project admin
 site-level settings and demo seeding require Jira admin. The app keeps no role model of
 its own.
 
+**Reference photo.** Set by project administrators only, size-limited and checked by file
+signature; shown to users who can browse the project and on the campaign's public proof forms.
+
 **Proof photos.** Read back `asUser`, so Jira's own attachment permissions apply.
 
 **Jira writes.** Performed `asApp` with least-privilege scopes (`read:jira-work`,
