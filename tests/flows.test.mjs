@@ -339,3 +339,11 @@ test('reference photo: project admin sets it, viewers and the location see it, b
   jira.granted = [];
   await assert.rejects(invoke('getReference', { campaignId: campaign.id }), /Not allowed/);
 });
+
+test('issue types are picked by level, not by name, so a Russian Jira works', async () => {
+  jira.created.length = 0;
+  await campaignWithPoint();
+  assert.deepEqual(jira.created.slice(0, 2), [{ id: '9' }, { id: '2' }]); // Эпик, then Задача (not История)
+  const { issueTypes } = await import('../src/jira.js');
+  await assert.rejects(issueTypes('NOPE'), /not found/);
+});

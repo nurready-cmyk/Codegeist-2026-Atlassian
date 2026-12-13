@@ -2,6 +2,23 @@ import api, { route } from '@forge/api';
 
 /** Все операции с Jira — от имени приложения (asApp). Скоупы: read:jira-work, write:jira-work. */
 
+// Type names are translated ("Task" is "Задача" on a Russian site), so pick types by hierarchy level.
+const typeCache = new Map();
+
+export async function issueTypes(projectKey) {
+  if (typeCache.has(projectKey)) return typeCache.get(projectKey);
+  const res = await api.asApp().requestJira(route`/rest/api/3/project/${projectKey}?expand=issueTypes`);
+  if (!res.ok) throw new Error(`Project ${projectKey} not found or not visible to the app (${res.status}).`);
+  const all = (await res.json()).issueTypes || [];
+  const standard = all.filter((x) => !x.subtask && (x.hierarchyLevel ?? 0) === 0);
+  const task = standard.find((x) => /^(task|задача)$/i.test(x.name)) || standard[0];
+  if (!task) throw new Error(`Project ${projectKey} has no standard issue type to create tasks in.`);
+  const epic = all.find((x) => x.hierarchyLevel === 1) || task;
+  const types = { taskId: task.id, epicId: epic.id };
+  typeCache.set(projectKey, types);
+  return types;
+}
+
 export async function createEpic(projectKey, name, description) {
   const res = await api.asApp().requestJira(route`/rest/api/3/issue`, {
     method: 'POST',
@@ -9,7 +26,7 @@ export async function createEpic(projectKey, name, description) {
     body: JSON.stringify({
       fields: {
         project: { key: projectKey },
-        issuetype: { name: 'Epic' },
+        issuetype: { id: (await issueTypes(projectKey)).epicId },
         summary: name,
         description: textToAdf(description),
       },
@@ -27,7 +44,7 @@ export async function createIssue(projectKey, summary, description, labels = [])
     body: JSON.stringify({
       fields: {
         project: { key: projectKey },
-        issuetype: { name: 'Task' },
+        issuetype: { id: (await issueTypes(projectKey)).taskId },
         summary,
         description: textToAdf(description),
         labels,
