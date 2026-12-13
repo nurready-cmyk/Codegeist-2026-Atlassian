@@ -29,7 +29,9 @@ test('every cause and UI string exists in both languages', async () => {
   assert.deepEqual(Object.keys(DICT.en).sort(), Object.keys(DICT.ru).sort());
   assert.deepEqual(Object.keys(UI.en).sort(), Object.keys(UI.ru).sort());
   const fs = await import('node:fs');
-  const source = fs.readFileSync(new URL('../static/ui.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../static/app/index.html', import.meta.url), 'utf8');
+  const source = ['ui.js', 'panel.js', 'wave.js', 'app/index.html', 'panel/index.html']
+    .filter((f) => fs.existsSync(new URL(`../static/${f}`, import.meta.url)))
+    .map((f) => fs.readFileSync(new URL(`../static/${f}`, import.meta.url), 'utf8')).join('\n');
   for (const [, key] of source.matchAll(/(?:data-i="|u\(')(u_[a-z_]+)/g)) assert.ok(UI.en[key], `missing string ${key}`);
 });
 test('daysBetween: граничные случаи', () => {
