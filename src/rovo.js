@@ -1,6 +1,6 @@
 import { campaignOverview, visibleCampaigns, inChunks } from './overview.js';
 import { get } from './store.js';
-import { causeLabel } from './i18n.js';
+import { causeLabel, pickLang } from './i18n.js';
 import { isVerified } from './campaign.js';
 
 /**
@@ -16,11 +16,11 @@ async function summarize(campaign, topN = 0) {
     .sort((x, y) => y.exposure.high - x.exposure.high)
     .slice(0, topN)
     .map(({ a, loc, exposure }) => ({
-      location: loc.name, status: a.status, cause: causeLabel('en', a.causeCode), issueKey: a.issueKey,
+      location: loc.name, status: a.status, cause: causeLabel(pickLang(campaign.lang), a.causeCode), issueKey: a.issueKey,
       exposureDays: exposure.days, exposureLow: exposure.low, exposureHigh: exposure.high,
     }));
   const clusters = (await inChunks(o.hqClusters, async (c) => ({
-    cause: causeLabel('en', c.code), affectedLocations: c.count, locations: c.locations,
+    cause: causeLabel(pickLang(campaign.lang), c.code), affectedLocations: c.count, locations: c.locations,
     hqTaskKey: (await get(`hqtask:${campaign.id}:${c.code}`)) || null,
   }))).sort((x, y) => y.affectedLocations - x.affectedLocations);
   const names = (status) => o.points.filter(({ a }) => a.status === status).map(({ loc }) => loc.name).slice(0, 20);
