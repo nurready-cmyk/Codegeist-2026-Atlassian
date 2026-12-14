@@ -31,6 +31,7 @@ modules:
         - Any systemic HQ failures right now?
         - What should we fix first?
         - Which locations have not sent proof?
+        - Who has to act first, and on which Jira task?
       prompt: resource:agent-prompts;analyst-instructions.md
 
   action:

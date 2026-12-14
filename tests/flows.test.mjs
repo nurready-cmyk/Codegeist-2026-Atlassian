@@ -234,7 +234,12 @@ test('rovo: numbers match the dashboard, nothing secret, nothing without access'
   assert.equal(detail.verifiedExecutionRate, d.kpi.ver);
   assert.deepEqual(detail.spotReaudit.sample, d.trust.sample);
   assert.equal(d.trust.sample, 2);
-  assert.doesNotMatch(JSON.stringify(detail), /token|proofUrl|contact|waNumber/i);
+  assert.doesNotMatch(JSON.stringify(detail), /token|proofUrl|contact|waNumber|comment/i);
+  // The agent's first action is the dashboard's first action: the biggest HQ blocker and its task.
+  const top = [...d.hqClusters].sort((x, y) => y.count - x.count)[0];
+  assert.equal(detail.systemicHqFailures[0].hqTaskKey, top.taskKey);
+  assert.match(detail.nextStep, new RegExp(`HQ task ${top.taskKey}`));
+  assert.equal(detail.waitingForReview.length, d.points.filter((p) => p.status === 'submitted').length);
   assert.match((await invoke('getEvidence', { aKey: d.points.find((p) => p.status === 'submitted').aKey })).photo, /^data:image\/jpeg;base64,/);
   jira.granted = [];
   assert.deepEqual((await listCampaigns()).campaigns, []);
