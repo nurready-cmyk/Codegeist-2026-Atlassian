@@ -1,5 +1,5 @@
-/** Shared EN/RU dictionary: used by the backend (Jira texts, proof page) and the dashboard bundle. */
-export const LANGS = ['en', 'ru'];
+/** Shared EN/RU/ES dictionary: used by the backend (Jira texts, proof page) and the dashboard bundle. */
+export const LANGS = ['en', 'ru', 'es'];
 export const CURRENCIES = ['USD', 'EUR', 'GBP', 'KZT'];
 export const pickLang = (lang) => (LANGS.includes(lang) ? lang : 'en');
 
@@ -65,12 +65,80 @@ const ru = {
   j_source: 'Исходная задача', j_ra_failed: 'Ре-аудит НЕ пройден', j_ra_default: 'результат не сохранился', j_ra_next: 'Повторите внедрение и отправьте новое подтверждение по той же ссылке.',
 };
 
-export const DICT = { en, ru };
+const es = {
+  cause_pos_not_updated: "Sede: no llegó la actualización del TPV / caja",
+  cause_no_materials: "Sede: no llegaron materiales o stock",
+  cause_staff_not_trained: "Sede: personal sin formación",
+  cause_price_not_loaded: "Sede: precios no cargados",
+  cause_store_overload: "Local: sin capacidad (personal sobrecargado)",
+  cause_store_forgot: "Local: no hecho, sin motivo",
+  cause_other: "Otro (ver comentario)",
+  st_assigned: "Sin prueba aún",
+  st_submitted: "Pendiente de revisión",
+  st_verified: "Verificado",
+  st_rejected: "Rechazado",
+  st_reaudit_pending: "Re-verificación abierta",
+  st_reaudit_passed: "Re-verificación superada",
+  st_reaudit_failed: "Re-verificación fallida",
+  p_reference: "Debe verse así:",
+  p_sent_back: "La sede lo devolvió. Corríjalo y envíelo de nuevo.",
+  m_remind: "Recordatorio: seguimos esperando su prueba",
+  p_title: "Prueba de implantación",
+  p_location: "Local",
+  p_due: "Fecha límite",
+  p_done: "Qué está hecho en su local:",
+  p_no_reqs: "No hay requisitos",
+  p_why: "Si algo NO está hecho, ¿por qué?",
+  p_all_done: "Todo está hecho",
+  p_comment: "Comentario (opcional)",
+  p_photo: "Foto de prueba:",
+  p_photo_hint: "La foto se comprime en su teléfono y se adjunta a la tarea de la sede.",
+  p_send: "Enviar prueba",
+  p_sending: "Enviando…",
+  p_note: "Al pulsar Enviar confirma que la información es correcta.",
+  p_add_photo: "Añada una foto",
+  p_pick_cause: "Hay puntos sin marcar. Elija el motivo.",
+  p_ok: "Recibido. La sede verá su prueba. ¡Gracias!",
+  p_already: "La prueba ya se envió y está en revisión. Si es un error, contacte con la sede.",
+  p_error: "Error",
+  p_retry: "Puede intentarlo de nuevo sin riesgo.",
+  e_link: "Este enlace no es válido o fue revocado. Pida uno nuevo a la sede.",
+  e_expired: "Este enlace ha caducado. Pida uno nuevo a la sede.",
+  e_missing: "Asignación no encontrada.",
+  e_busy: "Demasiadas solicitudes. Espere unos minutos.",
+  e_already: "La prueba ya se envió y está en revisión.",
+  e_photo: "Se necesita una foto (unos 200 KB tras comprimirla).",
+  e_not_image: "El archivo no es una imagen JPEG o PNG.",
+  e_save: "No se pudo guardar la foto. Inténtelo de nuevo.",
+  j_campaign: "Campaña de Wavefront",
+  j_deadline: "Fecha límite",
+  j_effect: "Efecto esperado por día y local",
+  j_reqs: "Requisitos",
+  j_location: "Local",
+  j_do_by: "Completar antes de",
+  j_proof_via: "Prueba: enlace personal de Wavefront",
+  j_hq_title: "Bloqueo de la sede",
+  j_campaign_word: "campaña",
+  j_hq_body: "Causa sistémica indicada por los locales.",
+  j_reminder: "Recordatorio de Wavefront: la prueba se envió con el motivo",
+  j_action: "El responsable del local debe actuar.",
+  j_rejected: "Prueba rechazada por el revisor",
+  j_resend: "Envíela de nuevo con el mismo enlace.",
+  j_no_comment: "sin comentario",
+  j_reaudit: "Re-verificación",
+  j_reaudit_body: "Re-verificación al azar de una implantación verificada. Compruebe que el resultado en el local sigue coincidiendo con la prueba.",
+  j_source: "Tarea original",
+  j_ra_failed: "Re-verificación FALLIDA",
+  j_ra_default: "el resultado no se mantuvo",
+  j_ra_next: "Repita el cambio y envíe una nueva prueba con el mismo enlace.",
+};
+
+export const DICT = { en, ru, es };
 export const t = (lang, key) => DICT[pickLang(lang)][key] ?? en[key] ?? key;
 export const causeLabel = (lang, code) => (code ? t(lang, `cause_${code}`) : null);
 
 export function money(amount, currency = 'USD', lang = 'en') {
-  return new Intl.NumberFormat(pickLang(lang) === 'ru' ? 'ru-RU' : 'en-US', {
+  return new Intl.NumberFormat({ en: 'en-US', ru: 'ru-RU', es: 'es-ES' }[pickLang(lang)], {
     style: 'currency', currency: CURRENCIES.includes(currency) ? currency : 'USD', maximumFractionDigits: 0,
   }).format(Math.round(amount || 0));
 }

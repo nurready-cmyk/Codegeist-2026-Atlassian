@@ -27,6 +27,14 @@ const TEXT = {
     streets: ['Абай 12', 'Достык 5', 'Сейфуллина 34', 'Толе би 89', 'Жибек Жолы 51', 'Розыбакиева 103', 'Мангилик Ел 20', 'Кабанбай 17', 'Туран 8', 'Пушкина 9', 'Гагарина 26', 'Назарбаева 3'],
     pos: 'Обновление кассы так и не пришло', materials: 'Нет сиропов и стаканов', overload: 'Не хватает людей в смене', blurry: 'Фото нечитаемое — отправьте повторно',
   },
+  es: {
+    release: 'DEMO: Lanzamiento - actualización de caja con precios del menú de invierno',
+    name: 'DEMO: Nuevo menú de invierno', currency: 'EUR', low: 15, high: 30,
+    reqs: ['El nuevo menú está expuesto en el mostrador', 'Los precios están actualizados en la caja', 'Los baristas conocen las nuevas bebidas'],
+    cities: ['Madrid', 'Barcelona', 'Valencia', 'Sevilla', 'Bilbao'],
+    streets: ['Gran Vía 12', 'Alcalá 5', 'Serrano 34', 'Princesa 89', 'Atocha 51', 'Fuencarral 103', 'Diagonal 20', 'Aribau 17', 'Colón 8', 'Sierpes 9', 'Ercilla 26', 'Mayor 3'],
+    pos: 'La actualización de la caja nunca llegó', materials: 'No hay siropes ni vasos', overload: 'Falta personal en el turno', blurry: 'La foto no se ve bien, envíela de nuevo',
+  },
 };
 const CITY_OF = [0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 3, 4];
 

@@ -1,5 +1,5 @@
 import { CAUSE_CODES } from './campaign.js';
-import { t, pickLang, causeLabel } from './i18n.js';
+import { t, pickLang, causeLabel, LANGS } from './i18n.js';
 
 /** Escape user-entered text: campaign, location and requirement names are data, never markup. */
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10,12 +10,12 @@ const jsonInScript = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
 export function renderProofPage({ lang = 'en', token = '', campaign, location, already = false, sentBack = null, error = '', reference = '' }) {
   const L = pickLang(lang);
   const T = (k) => esc(t(L, k));
-  const other = L === 'en' ? 'ru' : 'en';
   const causes = Object.keys(CAUSE_CODES).map((code) => `<option value="${code}">${esc(causeLabel(L, code))}</option>`).join('');
   const reqs = (campaign?.requirements || [])
     .map((r, i) => `<label class="req"><input type="checkbox" name="req_${i}" value="done" /><span>${esc(r.label)}</span></label>`)
     .join('');
-  const langLink = token ? `<a class="lang" href="?token=${encodeURIComponent(token)}&amp;lang=${other}">${other.toUpperCase()}</a>` : '';
+  const langLink = token ? LANGS.filter((x) => x !== L)
+    .map((x) => `<a class="lang" href="?token=${encodeURIComponent(token)}&amp;lang=${x}">${x.toUpperCase()}</a>`).join('') : '';
 
   return `<!doctype html>
 <html lang="${L}">
@@ -30,7 +30,7 @@ export function renderProofPage({ lang = 'en', token = '', campaign, location, a
   main { max-width:480px; margin:0 auto; padding:20px 16px 40px; }
   h1 { font-size:21px; margin:0 0 4px; }
   .sub { color:#9aa3ad; font-size:14px; margin-bottom:20px; }
-  .lang { float:right; color:#9aa3ad; border:1px solid #333c47; border-radius:8px; padding:4px 10px; text-decoration:none; font-size:13px; }
+  .lang { float:right; margin-left:6px; color:#9aa3ad; border:1px solid #333c47; border-radius:8px; padding:4px 10px; text-decoration:none; font-size:13px; }
   .card { background:#171c22; border:1px solid #262d36; border-radius:14px; padding:16px; margin-bottom:14px; }
   .req { display:flex; gap:12px; align-items:flex-start; padding:12px 0; border-bottom:1px solid #262d36; }
   .req:last-child { border-bottom:none; }

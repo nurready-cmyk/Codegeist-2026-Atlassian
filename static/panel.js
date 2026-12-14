@@ -1,6 +1,6 @@
 /** Issue panel: did what this issue shipped actually reach the locations? */
 import { invoke, view } from '@forge/bridge';
-import { causeLabel, t } from '../src/i18n.js';
+import { causeLabel, t, pickLang } from '../src/i18n.js';
 import { UI } from './strings.js';
 
 const root = document.getElementById('root');
@@ -42,8 +42,9 @@ root.addEventListener('click', async (e) => {
 
 (async () => {
   try {
+    await view.theme.enable().catch(() => {});
     const context = await view.getContext();
-    lang = String(context.locale || '').startsWith('ru') ? 'ru' : 'en';
+    lang = pickLang(String(context.locale || '').slice(0, 2));
     await load();
   } catch (e) { fail(e); }
 })();

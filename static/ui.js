@@ -1,5 +1,5 @@
 /** Dashboard source. `npm run build` bundles it into static/app/main.js. */
-import { invoke, router } from '@forge/bridge';
+import { invoke, router, view } from '@forge/bridge';
 import { t, causeLabel, money, CURRENCIES, pickLang } from '../src/i18n.js';
 import { UI } from './strings.js';
 import { waveLayout, REACH_RADIUS, WAVE_SIZE } from './wave.js';
@@ -109,7 +109,7 @@ function renderWave() {
   const name = Object.fromEntries(dash.points.map((p) => [p.aKey, p]));
   $('wave').innerHTML = rings.map((ring) => circle(ring.radius, 'stroke="var(--line)" stroke-width="1.5"')
       + `<text x="${c}" y="${c - ring.radius - 12}" text-anchor="middle">${esc(shortDate(ring.day))}</text>`).join('')
-    + circle(REACH_RADIUS, 'stroke="var(--acc)" stroke-width="2.5"')
+    + circle(REACH_RADIUS, 'stroke="var(--ok)" stroke-width="2"')
     + `<circle cx="${c}" cy="${c}" r="30" fill="var(--text)"/><text x="${c}" y="${c + 4}" text-anchor="middle" style="fill:var(--card);font-weight:700">${u('u_hq_center')}</text>`
     + dots.map((dot) => `<circle class="dot ${dot.kind}" cx="${dot.x}" cy="${dot.y}" r="${dot.r}" tabindex="0" role="button" data-act="dot" data-key="${esc(dot.aKey)}"><title>${esc(name[dot.aKey].location)}</title></circle>`).join('');
   const present = Object.fromEntries(WAVE_KINDS.map((kind) => [kind, dots.filter((d) => d.kind === kind).length]));
@@ -192,7 +192,7 @@ function render() {
 
   $('waiting').innerHTML = d.points.filter((p) => p.waitingForLocation).sort((x, y) => y.exposure.high - x.exposure.high).map((p) => `
     <div class="item" data-card="${esc(p.aKey)}">
-      <span>${esc(p.location)} <span class="dim">${esc(t(lang, `st_${p.status}`))}${p.remindedAt ? ` · ${u('u_reminded')} ${esc(p.remindedAt.slice(0, 10))}` : ''}</span></span>
+      <span>${esc(p.location)} <span class="lozenge">${esc(t(lang, `st_${p.status}`))}</span><span class="dim">${p.remindedAt ? ` · ${u('u_reminded')} ${esc(p.remindedAt.slice(0, 10))}` : ''}</span></span>
       ${p.proofUrl ? `<button class="small" data-act="remind">${u('u_remind')}</button>` : ''}
     </div>`).join('') || none('u_no_waiting');
 
@@ -443,6 +443,8 @@ $('langSelect').value = lang;
 $('cCurrency').innerHTML = CURRENCIES.map((c) => `<option>${c}</option>`).join('');
 applyStrings();
 async function start() {
+  // Jira's own colors and light/dark theme; the page still works with the fallbacks if this fails.
+  await view.theme.enable().catch(() => {});
   $('booting').hidden = false;
   $('bootRetry').hidden = true;
   $('bootText').textContent = u('u_booting');

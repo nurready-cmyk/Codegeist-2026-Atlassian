@@ -22,12 +22,19 @@ test('причины: маршрутизация ЦО vs точка', () => {
   assert.equal(isHQCause('store_overload'), false);
   assert.equal(isHQCause('unknown_code'), false);
 });
-test('every cause and UI string exists in both languages', async () => {
-  const { DICT } = await import('../src/i18n.js');
+test('every cause and UI string exists in every language', async () => {
+  const { DICT, LANGS } = await import('../src/i18n.js');
   const { UI } = await import('../static/strings.js');
-  for (const code of Object.keys(CAUSE_CODES)) assert.ok(DICT.en[`cause_${code}`] && DICT.ru[`cause_${code}`], code);
-  assert.deepEqual(Object.keys(DICT.en).sort(), Object.keys(DICT.ru).sort());
-  assert.deepEqual(Object.keys(UI.en).sort(), Object.keys(UI.ru).sort());
+  assert.deepEqual(Object.keys(UI).sort(), [...LANGS].sort());
+  for (const lang of LANGS) {
+    for (const code of Object.keys(CAUSE_CODES)) assert.ok(DICT[lang][`cause_${code}`], `${lang} ${code}`);
+    assert.deepEqual(Object.keys(DICT[lang]).sort(), Object.keys(DICT.en).sort(), `${lang} dictionary`);
+    assert.deepEqual(Object.keys(UI[lang]).sort(), Object.keys(UI.en).sort(), `${lang} UI strings`);
+    // {slots} must survive translation, or the greeting shows raw braces.
+    for (const [key, text] of Object.entries(UI.en)) {
+      assert.deepEqual(UI[lang][key].match(/\{\w+\}/g), text.match(/\{\w+\}/g), `${lang} ${key} slots`);
+    }
+  }
   const fs = await import('node:fs');
   const source = ['ui.js', 'panel.js', 'wave.js', 'app/index.html', 'panel/index.html']
     .filter((f) => fs.existsSync(new URL(`../static/${f}`, import.meta.url)))
@@ -90,4 +97,13 @@ test('seedDemoFlow: кампания, статусы, группировка с�
   assert.equal(raFailed, 1);
   assert.equal(submitted, 5);
   assert.equal(rejected, 1);
+});
+test('phone form speaks Spanish and links to the other two languages', async () => {
+  const { renderProofPage } = await import('../src/proofPage.js');
+  const html = renderProofPage({ lang: 'es', token: 'abc', campaign: { name: 'X', deadline: '2026-12-20', requirements: [{ label: 'A' }] }, location: { name: 'Gran Vía 12' } });
+  assert.match(html, /<html lang="es">/);
+  assert.match(html, /Enviar prueba/);
+  assert.match(html, /lang=en">EN</);
+  assert.match(html, /lang=ru">RU</);
+  assert.doesNotMatch(html, /lang=es">ES</);
 });
