@@ -88,8 +88,8 @@ back-office software: one link, one screen, one photo.
 
 ## Installation and testing instructions (for judges)
 
-Requirements: Jira Cloud, Jira administrator rights, a project with `Epic` and `Task` issue
-types and the `Relates` link type.
+Requirements: Jira Cloud and Jira administrator rights. Any new Kanban or Scrum project works;
+the app finds the epic and task types by their level, so a site in another language works too.
 
 1. Install with the installation link.
 2. Open **Apps → Wavefront**, allow access if asked.

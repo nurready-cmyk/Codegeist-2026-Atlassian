@@ -25,7 +25,7 @@ export const UI = {
     u_trust: 'Spot re-audit', u_trust_empty: 'No results yet. A random 25% of verified locations are re-checked after 7 days.', u_trust_line: 'of re-checked proofs still held', u_trust_note: 'Sample results only; not extrapolated to the network.',
     u_links: 'Location links', u_links_hint: 'Anyone with a link can send proof for that location. Revoke it if it leaks.', u_copy: 'Copy', u_copied: 'Link copied.', u_copy_manual: 'Select the link and copy it.',
     u_whatsapp: 'WhatsApp', u_new_link: 'New link', u_revoke: 'Revoke', u_revoked: 'Link revoked', u_expired: 'Link expired', u_admin_only: 'Project administrators only.', u_link_error: 'Could not get the form address. Reload the page.',
-    u_wa_text: 'Please send proof of execution:', u_importing: 'Imported', u_skipped: 'duplicates skipped', u_progress: 'Creating Jira tasks', u_finishing: 'Preparing demo data…', u_failed_some: 'Some locations were not added. Press the button again to retry them.',
+    u_wa_text: 'Please send proof of execution:', u_importing: 'Imported', u_skipped: 'duplicates skipped', u_progress: 'Creating Jira tasks', u_demo_tasks: 'Step 2 of 3: creating Jira tasks', u_demo_start: 'Step 1 of 3: adding 12 sample locations…', u_finishing: 'Step 3 of 3: adding sample photos and blockers (about 20 seconds)…', u_failed_some: 'Some locations were not added. Press the button again to retry them.',
     u_created: 'Campaign created.', u_reaudit_done: 'Re-audit tasks created:', u_error: 'Error', u_need_locations: 'Choose at least one location.', u_retry_add: 'Add remaining locations',
   },
   ru: {
@@ -53,7 +53,7 @@ export const UI = {
     u_trust: 'Выборочный ре-аудит', u_trust_empty: 'Результатов пока нет. Случайные 25% подтверждённых точек перепроверяются через 7 дней.', u_trust_line: 'перепроверенных подтверждений выдержали проверку', u_trust_note: 'Только результаты выборки; на всю сеть не распространяются.',
     u_links: 'Ссылки для точек', u_links_hint: 'Любой, у кого есть ссылка, может отправить доказательство за точку. Если ссылка утекла — отзовите её.', u_copy: 'Копировать', u_copied: 'Ссылка скопирована.', u_copy_manual: 'Выделите ссылку и скопируйте.',
     u_whatsapp: 'WhatsApp', u_new_link: 'Новая ссылка', u_revoke: 'Отозвать', u_revoked: 'Ссылка отозвана', u_expired: 'Срок ссылки истёк', u_admin_only: 'Только администраторам проекта.', u_link_error: 'Не удалось получить адрес формы. Обновите страницу.',
-    u_wa_text: 'Отправьте подтверждение внедрения:', u_importing: 'Импортировано', u_skipped: 'дублей пропущено', u_progress: 'Создаю задачи Jira', u_finishing: 'Готовлю демо-данные…', u_failed_some: 'Часть точек не добавлена. Нажмите кнопку ещё раз.',
+    u_wa_text: 'Отправьте подтверждение внедрения:', u_importing: 'Импортировано', u_skipped: 'дублей пропущено', u_progress: 'Создаю задачи Jira', u_demo_tasks: 'Шаг 2 из 3: создаю задачи Jira', u_demo_start: 'Шаг 1 из 3: добавляю 12 примерных точек…', u_finishing: 'Шаг 3 из 3: добавляю примерные фото и препятствия (около 20 секунд)…', u_failed_some: 'Часть точек не добавлена. Нажмите кнопку ещё раз.',
     u_created: 'Кампания создана.', u_reaudit_done: 'Создано задач ре-аудита:', u_error: 'Ошибка', u_need_locations: 'Выберите хотя бы одну точку.', u_retry_add: 'Добавить оставшиеся точки',
   },
 };

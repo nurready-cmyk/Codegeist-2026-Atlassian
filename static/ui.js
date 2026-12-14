@@ -16,13 +16,32 @@ let dash = null;
 let pending = null; // { campaignId, ids } of a campaign whose locations are not all added yet
 let reference = ''; // data URI of the campaign's reference photo
 
+let activeButton = null; // the button whose action is running; its status is shown next to it
+
+/** Shows a status at the top and next to the pressed button: the top may be scrolled out of view. */
 const say = (text, isError = false) => {
-  $('msg').textContent = text;
-  $('msg').className = isError ? 'error' : '';
-  $('msg').hidden = !text;
+  for (const el of [$('msg'), nearButton()]) {
+    if (!el) continue;
+    el.textContent = text;
+    el.classList.toggle('error', isError);
+    el.hidden = !text;
+  }
 };
+function nearButton() {
+  if (!activeButton?.isConnected) return null;
+  let el = activeButton.nextElementSibling;
+  if (!el?.classList.contains('near')) {
+    el = document.createElement('div');
+    el.className = 'near';
+    el.setAttribute('role', 'status');
+    activeButton.after(el);
+  }
+  return el;
+}
 /** One action at a time per button; errors are shown on the page (alert() is blocked in the Forge sandbox). */
 async function act(button, fn) {
+  document.querySelectorAll('.near').forEach((el) => el.remove());
+  activeButton = button;
   if (button) button.disabled = true;
   say('');
   try { await fn(); } catch (e) { say(`${u('u_error')}: ${e.message}`, true); } finally { if (button) button.disabled = false; }
@@ -267,12 +286,12 @@ function askReason(container, placeholder, action) {
 }
 
 /** Adds locations in batches with visible progress; what failed stays in `pending` for a retry. */
-async function addInBatches(campaignId, ids) {
+async function addInBatches(campaignId, ids, label = u('u_progress')) {
   const left = [...ids];
   const failed = [];
   let error = '';
   while (left.length) {
-    say(`${u('u_progress')}: ${ids.length - left.length} / ${ids.length}`);
+    say(`${label}: ${ids.length - left.length} / ${ids.length}`);
     const batch = left.splice(0, boot.batchSize);
     const r = await invoke('addCampaignLocations', { campaignId, locationIds: batch });
     if (r.failed) { failed.push(...batch); error = r.error; }
@@ -303,9 +322,10 @@ async function createCampaign() {
 }
 
 async function loadDemo(projectKey) {
+  say(u('u_demo_start'));
   const { campaignId, locationIds } = await invoke('startDemo', { projectKey, lang });
   boot = boot || (await invoke('getBootstrap'));
-  const { failed, error } = await addInBatches(campaignId, locationIds);
+  const { failed, error } = await addInBatches(campaignId, locationIds, u('u_demo_tasks'));
   if (failed.length) throw new Error(error);
   say(u('u_finishing'));
   await invoke('finishDemo', { campaignId });

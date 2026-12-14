@@ -23,8 +23,9 @@ The interface is available in English and Russian; currency is USD, EUR, GBP or 
 
 ## Try it (about 5 minutes)
 
-You need a Jira Cloud site where you are a Jira administrator, and a project that has the
-`Epic` and `Task` issue types and the `Relates` link type (the defaults of an English site).
+You need a Jira Cloud site where you are a Jira administrator, and a Jira project. Any new
+Kanban or Scrum project works: the app finds the epic and task types by their level, not by
+their English names, so a site in another language works too.
 
 1. Install the app, open **Apps → Wavefront**, and allow access if Jira asks.
 2. Type the project key and press **Load demo data**. The **rollout wave** shows 12 labeled demo locations in
