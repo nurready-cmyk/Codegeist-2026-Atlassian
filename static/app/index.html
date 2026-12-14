@@ -32,10 +32,7 @@
   .dim { color:var(--faint); font-size:12px; line-height:16px; }
   #msg { background:var(--info-bg); border-radius:3px; padding:12px 16px; margin-bottom:16px; }
   #msg.error { background:var(--bad-bg); }
-  .near { margin-top:8px; color:var(--info-text); flex-basis:100%; overflow-wrap:anywhere; }
-  .compose { color:var(--text); background:var(--soft); border-radius:3px; padding:8px; }
-  .compose textarea { min-height:0; margin:6px 0; font-size:12px; }
-  .item { flex-wrap:wrap; }
+  .near { margin-top:8px; color:var(--info-text); overflow-wrap:anywhere; }
   .near.error { color:var(--bad-text); }
   .summary h2 { margin:0 0 12px; font-size:24px; line-height:28px; font-weight:600; }
   /* Like an Atlassian section message: what to do first. */
@@ -161,6 +158,7 @@
   <section id="dash" hidden>
     <div class="card summary">
       <h2 id="hello"></h2>
+      <div class="dim" id="campLang" hidden></div>
       <div class="sub" id="helloSub"></div>
       <div class="strip" id="strip" role="img"></div>
       <div class="stats"><div id="stats" class="stats"></div><span class="spacer"></span><div id="sourceLine" hidden></div></div>
@@ -174,6 +172,7 @@
       </div>
       <div class="card"><h3 data-i="u_today"></h3><div id="today"></div></div>
     </div>
+    <div class="card" id="waitingCard"><h3 data-i="u_waiting"></h3><div id="waiting"></div></div>
     <div class="card" id="reviewCard">
       <h3 data-i="u_review"></h3>
       <div class="review-area">
@@ -183,7 +182,6 @@
     </div>
     <div class="row">
       <div>
-        <div class="card" id="waitingCard"><h3 data-i="u_waiting"></h3><div id="waiting"></div></div>
         <div class="card"><h3 data-i="u_systemic"></h3><div id="sysList"></div></div>
         <div class="card"><h3 data-i="u_queue"></h3><div id="queue"></div><div class="dim" data-i="u_exposure_note"></div></div>
       </div>

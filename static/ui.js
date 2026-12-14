@@ -32,7 +32,7 @@ const say = (text, isError = false) => {
 function nearButton() {
   if (!activeButton?.isConnected) return null;
   // In a table cell the status goes under the row's buttons, so they do not jump.
-  const cell = activeButton.closest('td, .item');
+  const cell = activeButton.closest('td');
   let el = cell ? cell.querySelector(':scope > .near') : activeButton.nextElementSibling;
   if (!el?.classList.contains('near')) {
     el = document.createElement('div');
@@ -44,10 +44,8 @@ function nearButton() {
 }
 /** One action at a time per button; errors are shown on the page (alert() is blocked in the Forge sandbox). */
 async function act(button, fn) {
-  // The ready-message panel stays while its own Copy button is used.
-  const keep = button?.closest('.compose');
-  document.querySelectorAll('.near').forEach((el) => { if (el !== keep) el.remove(); });
-  activeButton = keep ? null : button;
+  document.querySelectorAll('.near').forEach((el) => el.remove());
+  activeButton = button;
   if (button) button.disabled = true;
   say('');
   try { await fn(); } catch (e) { say(`${u('u_error')}: ${e.message}`, true); } finally { if (button) button.disabled = false; }
@@ -140,6 +138,15 @@ function renderToday() {
 }
 
 /** One friendly line on top: how far the decision got and the first thing to do. */
+const LANG_NAMES = { en: 'English', ru: 'Русский', es: 'Español' };
+
+/** Says why campaign text may be in another language than the interface. */
+function renderCampaignLang() {
+  const cl = dash.campaign.lang;
+  $('campLang').hidden = !cl || cl === lang;
+  $('campLang').textContent = fill(u('u_camp_lang'), { l: LANG_NAMES[cl] || cl });
+}
+
 function renderHello(next) {
   const k = dash.kpi;
   const all = k.total > 0 && k.verified === k.total;
@@ -172,6 +179,7 @@ function render() {
   renderStats();
   renderWave();
   renderHello(renderToday());
+  renderCampaignLang();
   renderReference();
 
   const waiting = byStatus('submitted');
@@ -195,7 +203,7 @@ function render() {
   $('waiting').innerHTML = d.points.filter((p) => p.waitingForLocation).sort((x, y) => y.exposure.high - x.exposure.high).map((p) => `
     <div class="item" data-card="${esc(p.aKey)}">
       <span>${esc(p.location)} <span class="lozenge">${esc(t(lang, `st_${p.status}`))}</span><span class="dim">${p.remindedAt ? ` · ${u('u_reminded')} ${esc(p.remindedAt.slice(0, 10))}` : ''}</span></span>
-      ${p.proofUrl ? `<span class="actions" style="margin:0;padding:0"><span class="dim">${u('u_remind')}</span>${channels(p, true)}</span>` : ''}
+      ${p.proofUrl ? `<button class="small" data-act="contact" data-remind="1">${u('u_remind')}</button>` : ''}
     </div>`).join('') || none('u_no_waiting');
 
   const clusters = [...d.hqClusters].sort((x, y) => y.count - x.count);
@@ -267,46 +275,15 @@ function renderLinks() {
       <td>${esc(p.location)}</td>
       <td><span class="dim">${esc(t(lang, `st_${p.status}`))}</span></td>
       <td style="width:42%">${p.proofUrl ? `<input readonly value="${esc(p.proofUrl)}" aria-label="link" />` : `<span class="dim">${p.linkState === 'revoked' ? u('u_revoked') : p.linkState === 'expired' ? u('u_expired') : '—'}</span>`}</td>
-      <td style="text-align:right;white-space:nowrap">${p.proofUrl ? `<button class="small" data-act="copy">${u('u_copy')}</button> ${channels(p, false)} <button class="small danger" data-act="revoke">${u('u_revoke')}</button> ` : ''}<button class="small" data-act="reissue">${u('u_new_link')}</button></td>
+      <td style="text-align:right;white-space:nowrap">${p.proofUrl ? `<button class="small" data-act="copy">${u('u_copy')}</button> <button class="small" data-act="contact">${u('u_send')}</button> <button class="small danger" data-act="revoke">${u('u_revoke')}</button> ` : ''}<button class="small" data-act="reissue">${u('u_new_link')}</button></td>
     </tr>`).join('');
 }
 
-/** Buttons that open the user's own app with the message ready: WhatsApp, SMS, email, and a call when there is a phone. */
-function channels(p, remind) {
-  const button = (kind, label) => `<button class="small" data-act="send" data-kind="${kind}" data-remind="${remind ? 1 : ''}">${label}</button>`;
-  return button('whatsapp', u('u_whatsapp')) + ' ' + button('sms', u('u_sms')) + ' ' + button('email', u('u_email'))
-    + (p.phone ? ' ' + button('call', u('u_call')) : '');
-}
-
-/** The message and the address each channel opens; the text is in the campaign's language, the one the location reads. */
-function channelMessage(kind, p, remind) {
-  const L = dash.campaign.lang;
-  const subject = `${remind ? t(L, 'm_remind') : t(L, 'p_title')}: ${dash.campaign.name} — ${p.location}`;
-  const text = `${subject}. ${t(L, 'p_due')}: ${dash.campaign.deadline}. ${p.proofUrl}`;
-  const phone = p.phone ? `+${p.phone}` : '';
-  const url = {
-    whatsapp: `https://wa.me/${p.phone || ''}?text=${encodeURIComponent(text)}`,
-    sms: `sms:${phone}?&body=${encodeURIComponent(text)}`, // "?&body" works on both iPhone and Android
-    email: `mailto:${p.email || ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`,
-    call: `tel:${phone}`,
-  }[kind];
-  return { url, text, to: kind === 'email' ? p.email : phone };
-}
-
 /**
- * Jira opens only web links from an app (WhatsApp is one). SMS, email and calls cannot be opened
- * from inside Jira, so the ready message, the address and an "open" link are shown to use by hand.
+ * Jira opens an app's links in a new tab, which a phone blocks after the round trip to Jira.
+ * On a touch screen the link opens in the same tab instead; the back button returns to Jira.
  */
-async function openChannel(kind, p, remind, button) {
-  const { url, text, to } = channelMessage(kind, p, remind);
-  if (url.startsWith('https:')) return router.open(url);
-  const box = document.createElement('div');
-  box.className = 'near compose';
-  box.innerHTML = `<div>${esc(u(kind === 'call' ? 'u_call_to' : 'u_send_to'))} <b>${esc(to || u('u_no_contact'))}</b>`
-    + ` <a href="${esc(url)}" target="_blank" rel="noopener">${u('u_open_app')}</a></div>`
-    + (kind === 'call' ? '' : `<textarea readonly rows="3">${esc(text)}</textarea><button class="small" data-act="copyText">${u('u_copy')}</button>`);
-  (button.closest('td, .item') || button.parentElement).append(box);
-}
+const go = (url) => (matchMedia('(pointer: coarse)').matches ? router.navigate(url) : router.open(url));
 
 const card = (aKey, container = 'verify') => [...$(container).querySelectorAll('[data-card]')].find((el) => el.dataset.card === aKey);
 
@@ -397,7 +374,7 @@ async function loadDemo(projectKey) {
 const ACTIONS = {
   setup: () => { $('setup').hidden = false; $('setup').scrollIntoView(); },
   demo: (b) => loadDemo($(b.dataset.key).value.trim()),
-  issue: (b) => router.open(`/browse/${b.dataset.issue}`),
+  issue: (b) => go(`/browse/${b.dataset.issue}`),
   zoom: zoomIn,
   goto: (b) => $(b.dataset.target).scrollIntoView({ behavior: 'smooth', block: 'start' }),
   pickReference: () => $('refFile').click(),
@@ -421,20 +398,11 @@ const ACTIONS = {
     try { await navigator.clipboard.writeText(input.value); ok = true; } catch { ok = document.execCommand('copy'); }
     say(u(ok ? 'u_copied' : 'u_copy_manual'));
   },
-  send: async (b, aKey) => {
-    const p = dash.points.find((x) => x.aKey === aKey);
+  contact: async (b, aKey) => {
     const remind = Boolean(b.dataset.remind);
-    b.closest('td, .item')?.querySelector('.compose')?.remove();
-    await openChannel(b.dataset.kind, p, remind, b);
-    // Kept on screen: a reload would erase the message the user still has to copy.
-    if (remind) await invoke('markReminded', { aKey });
-  },
-  copyText: async (b) => {
-    const area = b.parentElement.querySelector('textarea');
-    area.select();
-    let ok = false;
-    try { await navigator.clipboard.writeText(area.value); ok = true; } catch { ok = document.execCommand('copy'); }
-    b.textContent = u(ok ? 'u_copied_text' : 'u_copy_manual');
+    const { url } = await invoke('contactLink', { aKey, remind, lang });
+    await go(url);
+    if (remind) await loadDash();
   },
   revoke: async (b, aKey) => { await invoke('revokeLink', { aKey }); await loadDash(); },
   reissue: async (b, aKey) => { await invoke('reissueLink', { aKey }); await loadDash(); },

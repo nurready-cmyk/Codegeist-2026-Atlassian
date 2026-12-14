@@ -352,3 +352,31 @@ test('issue types are picked by level, not by name, so a Russian Jira works', as
   const { issueTypes } = await import('../src/jira.js');
   await assert.rejects(issueTypes('NOPE'), /not found/);
 });
+
+test('contact page: admins only, contact stays out of the URL, key expires, message carries the form link', async () => {
+  const { aKey, token } = await campaignWithPoint();
+  await set(`location:${(await get(aKey)).locationId}`, { ...(await get(`location:${(await get(aKey)).locationId}`)), contact: '+1 202 555 0101, shop@example.com' });
+
+  jira.granted = VIEWER;
+  await assert.rejects(invoke('contactLink', { aKey, remind: true, lang: 'ru' }), /Not allowed|admin/i);
+
+  jira.granted = PROJECT_ADMIN;
+  const { url } = await invoke('contactLink', { aKey, remind: true, lang: 'ru' });
+  assert.doesNotMatch(url, /555|shop|example\.com\/?.*@/);
+  const key = new URL(url).searchParams.get('contact');
+  assert.match(key, /^[a-f0-9]{32}$/);
+  assert.ok((await get(aKey)).remindedAt, 'opening it as a reminder marks the location reminded');
+
+  const page = await webtrigger({ method: 'GET', queryParameters: { contact: [key] } });
+  assert.equal(page.statusCode, 200);
+  assert.deepEqual(page.headers['Cache-Control'], ['no-store']);
+  assert.match(page.body, /href="tel:\+12025550101"/);
+  assert.match(page.body, /href="sms:\+12025550101\?&amp;body=/);
+  assert.match(page.body, /href="mailto:shop@example\.com\?subject=/);
+  assert.match(page.body, /Позвонить/);
+  assert.ok(page.body.includes(`token=${token}`), 'the message holds the location form link');
+
+  await set(`contact:${key}`, { ...(await get(`contact:${key}`)), expiresAt: new Date(Date.now() - 1000).toISOString() });
+  assert.equal((await webtrigger({ method: 'GET', queryParameters: { contact: [key] } })).statusCode, 403);
+  assert.equal((await webtrigger({ method: 'GET', queryParameters: { contact: ['../etc'] } })).statusCode, 400);
+});

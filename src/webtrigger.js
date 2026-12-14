@@ -1,7 +1,9 @@
 import { get, set, logEvent } from './store.js';
 import { attachPhoto } from './jira.js';
-import { routeCause, canSubmitProof, CAUSE_CODES } from './campaign.js';
+import { routeCause, canSubmitProof, CAUSE_CODES, parseContact } from './campaign.js';
 import { renderProofPage } from './proofPage.js';
+import { renderContactPage } from './contactPage.js';
+import { webTrigger } from '@forge/api';
 import { isValidImage, rateLimit } from './validate.js';
 import { matchPhoto } from './photoMatch.js';
 import { t, pickLang, LANGS } from './i18n.js';
@@ -35,6 +37,8 @@ async function loadContext(token) {
 
 export async function handler(event) {
   try {
+    const contact = event.queryParameters?.contact?.[0] || '';
+    if (contact) return await contactPage(contact);
     const token = event.queryParameters?.token?.[0] || ''; // Forge: query values are arrays
     const asked = event.queryParameters?.lang?.[0];
     const requested = LANGS.includes(asked) ? asked : '';
@@ -56,6 +60,34 @@ export async function handler(event) {
     console.error(e);
     return json(500, { error: 'internal error' });
   }
+}
+
+/** The admin's contact page: the key was made by an admin in the dashboard and expires in 15 minutes. */
+async function contactPage(key) {
+  const page = (statusCode, body) => ({
+    statusCode,
+    headers: { 'Content-Type': ['text/html; charset=utf-8'], 'Cache-Control': ['no-store'], 'Referrer-Policy': ['no-referrer'], 'X-Robots-Tag': ['noindex'] },
+    body,
+  });
+  if (!/^[a-f0-9]{32}$/.test(key)) return page(400, renderContactPage({ error: t('en', 'c_expired') }));
+  if (!(await rateLimit(`contact:${key}`))) return json(429, { error: t('en', 'e_busy') });
+  const rec = await get(`contact:${key}`);
+  if (!rec || new Date(rec.expiresAt) < new Date()) return page(403, renderContactPage({ error: t('en', 'c_expired') }));
+  const L = pickLang(rec.lang);
+  const assignment = await get(rec.aKey);
+  const campaign = assignment && (await get(`campaign:${assignment.campaignId}`));
+  const location = assignment && (await get(`location:${assignment.locationId}`));
+  if (!campaign || !location) return page(404, renderContactPage({ lang: L, error: t(L, 'e_missing') }));
+
+  // The message is in the campaign's language: the location reads it.
+  const C = pickLang(campaign.lang);
+  const formToken = await get(`tokenByAssign:${rec.aKey}`);
+  const tok = formToken && (await get(`token:${formToken}`));
+  const live = tok?.active && new Date(tok.expiresAt) > new Date();
+  const link = live ? `${await webTrigger.getUrl('proof')}?token=${formToken}` : '';
+  const subject = `${rec.remind ? t(C, 'm_remind') : t(C, 'p_title')}: ${campaign.name} — ${location.name}`;
+  const message = `${subject}. ${t(C, 'p_due')}: ${campaign.deadline}.${link ? ` ${link}` : ''}`;
+  return page(200, renderContactPage({ lang: L, location: location.name, ...parseContact(location.contact), subject, message }));
 }
 
 async function submitProof(token, event, requested) {

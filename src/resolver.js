@@ -13,6 +13,8 @@ import { isJiraAdmin, projectAccess, requireJiraAdmin, requireProjectAdmin } fro
 import { isValidImage } from './validate.js';
 import { t } from './i18n.js';
 
+const CONTACT_PAGE_MS = 15 * 60 * 1000;
+
 // CJS package: under strict ESM the default import is module.exports and the class is in .default.
 const Resolver = ResolverModule.default ?? ResolverModule;
 const resolver = new Resolver();
@@ -243,6 +245,25 @@ resolver.define('reissueLink', async ({ payload, context }) => {
 });
 
 /** Records that HQ reminded the location; the message itself is sent by the person from WhatsApp. */
+/**
+ * A short-lived page to call, text or email one location. The contact never goes into the URL:
+ * the page reads it on the server by a random key that expires in 15 minutes. Admins only.
+ */
+resolver.define('contactLink', async ({ payload, context }) => {
+  const { assignment } = await loadAssignmentAsAdmin(payload.aKey);
+  if (payload.remind && canSubmitProof(assignment.status)) {
+    assignment.remindedAt = new Date().toISOString();
+    await set(payload.aKey, assignment);
+    await logEvent(payload.aKey, 'reminded', { by: context?.accountId });
+  }
+  const key = crypto.randomUUID().replaceAll('-', '');
+  await set(`contact:${key}`, {
+    aKey: payload.aKey, remind: Boolean(payload.remind), lang: String(payload.lang || ''),
+    expiresAt: new Date(Date.now() + CONTACT_PAGE_MS).toISOString(),
+  });
+  return { url: `${await webTrigger.getUrl('proof')}?contact=${key}` };
+});
+
 resolver.define('markReminded', async ({ payload, context }) => {
   const { assignment } = await loadAssignmentAsAdmin(payload.aKey);
   if (!canSubmitProof(assignment.status)) throw new Error('Nothing is expected from this location.');
