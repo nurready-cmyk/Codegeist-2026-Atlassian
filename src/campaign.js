@@ -156,6 +156,17 @@ export async function routeCause(campaign, assignment, proof) {
   return { routed: 'store', issueKey: assignment.issueKey };
 }
 
+/**
+ * A location contact may hold a phone number, an email, or both ("+1 202 555 0101, store@example.com").
+ * Phone: 10-15 digits, kept as digits for wa.me, sms: and tel: links. Anything else is ignored.
+ */
+export function parseContact(contact) {
+  const text = String(contact || '');
+  const email = (text.match(/[^\s,;<>"']+@[^\s,;<>"']+\.[a-z]{2,}/i) || [''])[0];
+  const digits = text.replace(email, '').replace(/\D/g, '');
+  return { phone: digits.length >= 10 && digits.length <= 15 ? digits : '', email };
+}
+
 /** CSV import: name;region;contact, one location per line. */
 export async function importLocationsFlow(csv) {
   const lines = String(csv || '').split('\n').map((l) => l.trim()).filter(Boolean);

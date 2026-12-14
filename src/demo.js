@@ -45,7 +45,9 @@ export async function startDemo(projectKey, lang) {
   const locationIds = [];
   for (let i = 0; i < x.streets.length; i++) {
     const id = `demo_${L}_${i}`;
-    await set(`location:${id}`, { id, name: x.streets[i], region: x.cities[CITY_OF[i]], contact: '', demo: true });
+    // Fictional contacts: 555-01xx numbers are reserved for examples, example.com never delivers mail.
+    const contact = `+1 202 555 01${String(i + 1).padStart(2, '0')}, store${i + 1}@example.com`;
+    await set(`location:${id}`, { id, name: x.streets[i], region: x.cities[CITY_OF[i]], contact, demo: true });
     await pushIndex('locations:index', id);
     locationIds.push(id);
   }

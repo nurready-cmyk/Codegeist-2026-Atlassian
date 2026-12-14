@@ -193,7 +193,7 @@ function render() {
   $('waiting').innerHTML = d.points.filter((p) => p.waitingForLocation).sort((x, y) => y.exposure.high - x.exposure.high).map((p) => `
     <div class="item" data-card="${esc(p.aKey)}">
       <span>${esc(p.location)} <span class="lozenge">${esc(t(lang, `st_${p.status}`))}</span><span class="dim">${p.remindedAt ? ` · ${u('u_reminded')} ${esc(p.remindedAt.slice(0, 10))}` : ''}</span></span>
-      ${p.proofUrl ? `<button class="small" data-act="remind">${u('u_remind')}</button>` : ''}
+      ${p.proofUrl ? `<span class="actions" style="margin:0;padding:0"><span class="dim">${u('u_remind')}</span>${channels(p, true)}</span>` : ''}
     </div>`).join('') || none('u_no_waiting');
 
   const clusters = [...d.hqClusters].sort((x, y) => y.count - x.count);
@@ -265,8 +265,29 @@ function renderLinks() {
       <td>${esc(p.location)}</td>
       <td><span class="dim">${esc(t(lang, `st_${p.status}`))}</span></td>
       <td style="width:42%">${p.proofUrl ? `<input readonly value="${esc(p.proofUrl)}" aria-label="link" />` : `<span class="dim">${p.linkState === 'revoked' ? u('u_revoked') : p.linkState === 'expired' ? u('u_expired') : '—'}</span>`}</td>
-      <td style="text-align:right;white-space:nowrap">${p.proofUrl ? `<button class="small" data-act="copy">${u('u_copy')}</button> <button class="small" data-act="whatsapp">${u('u_whatsapp')}</button> <button class="small danger" data-act="revoke">${u('u_revoke')}</button> ` : ''}<button class="small" data-act="reissue">${u('u_new_link')}</button></td>
+      <td style="text-align:right;white-space:nowrap">${p.proofUrl ? `<button class="small" data-act="copy">${u('u_copy')}</button> ${channels(p, false)} <button class="small danger" data-act="revoke">${u('u_revoke')}</button> ` : ''}<button class="small" data-act="reissue">${u('u_new_link')}</button></td>
     </tr>`).join('');
+}
+
+/** Buttons that open the user's own app with the message ready: WhatsApp, SMS, email, and a call when there is a phone. */
+function channels(p, remind) {
+  const button = (kind, label) => `<button class="small" data-act="send" data-kind="${kind}" data-remind="${remind ? 1 : ''}">${label}</button>`;
+  return button('whatsapp', u('u_whatsapp')) + ' ' + button('sms', u('u_sms')) + ' ' + button('email', u('u_email'))
+    + (p.phone ? ' ' + button('call', u('u_call')) : '');
+}
+
+/** The address each channel opens; the text is in the campaign's language, the one the location reads. */
+function channelUrl(kind, p, remind) {
+  const L = dash.campaign.lang;
+  const subject = `${remind ? t(L, 'm_remind') : t(L, 'p_title')}: ${dash.campaign.name} — ${p.location}`;
+  const text = `${subject}. ${t(L, 'p_due')}: ${dash.campaign.deadline}. ${p.proofUrl}`;
+  const phone = p.phone ? `+${p.phone}` : '';
+  return {
+    whatsapp: `https://wa.me/${p.phone || ''}?text=${encodeURIComponent(text)}`,
+    sms: `sms:${phone}?&body=${encodeURIComponent(text)}`, // "?&body" works on both iPhone and Android
+    email: `mailto:${p.email || ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`,
+    call: `tel:${phone}`,
+  }[kind];
 }
 
 const card = (aKey, container = 'verify') => [...$(container).querySelectorAll('[data-card]')].find((el) => el.dataset.card === aKey);
@@ -382,18 +403,14 @@ const ACTIONS = {
     try { await navigator.clipboard.writeText(input.value); ok = true; } catch { ok = document.execCommand('copy'); }
     say(u(ok ? 'u_copied' : 'u_copy_manual'));
   },
-  whatsapp: (b, aKey) => {
+  send: async (b, aKey) => {
     const p = dash.points.find((x) => x.aKey === aKey);
-    const text = `${t(dash.campaign.lang, 'p_title')}: ${dash.campaign.name} — ${p.location}. ${p.proofUrl}`;
-    return router.open(`https://wa.me/${p.waNumber || ''}?text=${encodeURIComponent(text)}`);
-  },
-  remind: async (b, aKey) => {
-    const p = dash.points.find((x) => x.aKey === aKey);
-    const L = dash.campaign.lang;
-    const text = `${t(L, 'm_remind')}: ${dash.campaign.name} — ${p.location}. ${t(L, 'p_due')}: ${dash.campaign.deadline}. ${p.proofUrl}`;
-    await router.open(`https://wa.me/${p.waNumber || ''}?text=${encodeURIComponent(text)}`);
-    await invoke('markReminded', { aKey });
-    await loadDash();
+    const remind = Boolean(b.dataset.remind);
+    await router.open(channelUrl(b.dataset.kind, p, remind));
+    if (remind) {
+      await invoke('markReminded', { aKey });
+      await loadDash();
+    }
   },
   revoke: async (b, aKey) => { await invoke('revokeLink', { aKey }); await loadDash(); },
   reissue: async (b, aKey) => { await invoke('reissueLink', { aKey }); await loadDash(); },

@@ -3,7 +3,7 @@ import { webTrigger } from '@forge/api';
 import { get, set, logEvent, assignKey } from './store.js';
 import {
   createCampaignRecord, addLocationsBatch, isHQCause, isVerified, importLocationsFlow,
-  issueToken, revokeToken, setSourceIssue, canSubmitProof, BATCH_SIZE,
+  issueToken, revokeToken, setSourceIssue, canSubmitProof, parseContact, BATCH_SIZE,
 } from './campaign.js';
 import { campaignOverview, inChunks, visibleCampaigns } from './overview.js';
 import { scheduleReaudit, processDueReaudits, closeReaudit } from './reaudit.js';
@@ -81,11 +81,6 @@ resolver.define('addCampaignLocations', async ({ payload }) => {
 
 /* ---------- Dashboard ---------- */
 
-function waNumber(contact) {
-  const digits = String(contact || '').replace(/\D/g, '');
-  return digits.length >= 10 && digits.length <= 15 ? digits : '';
-}
-
 resolver.define('getDashboard', async ({ payload }) => {
   const campaign = await loadCampaign(payload.campaignId);
   const { canView, canManage } = await projectAccess(campaign.projectKey);
@@ -118,7 +113,7 @@ resolver.define('getDashboard', async ({ payload }) => {
       point.linkState = !record.active ? 'revoked' : new Date(record.expiresAt) < new Date() ? 'expired' : 'active';
       if (base && point.linkState === 'active') {
         point.proofUrl = `${base}?token=${token}`;
-        point.waNumber = waNumber(loc.contact);
+        Object.assign(point, parseContact(loc.contact));
       }
     }
     return point;

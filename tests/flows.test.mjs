@@ -134,7 +134,7 @@ test('чтение: ссылки точек только администрат�
   assert.equal(viewer.points[0].proofUrl, undefined);
   const boot = await invoke('getBootstrap', {});
   assert.ok(boot.locations.every((l) => !('contact' in l)));
-  assert.ok(viewer.points.every((p) => !('waNumber' in p) && !('linkState' in p)));
+  assert.ok(viewer.points.every((p) => !('phone' in p) && !('email' in p) && !('linkState' in p)));
 
   jira.granted = [];
   await assert.rejects(invoke('getDashboard', { campaignId: campaign.id }), /Not allowed/);
@@ -185,7 +185,7 @@ test('large network: 45 locations in batches; a failed one is retried without du
   const d = await invoke('getDashboard', { campaignId });
   assert.equal(d.kpi.total, 45);
   assert.equal(d.campaign.currency, 'EUR');
-  assert.equal(d.points.find((p) => p.location === 'Net 3').waNumber, '77010000003');
+  assert.equal(d.points.find((p) => p.location === 'Net 3').phone, '77010000003');
 });
 
 test('review: the reviewer gets the photo and the real checklist; client labels are ignored', async () => {
@@ -234,7 +234,7 @@ test('rovo: numbers match the dashboard, nothing secret, nothing without access'
   assert.equal(detail.verifiedExecutionRate, d.kpi.ver);
   assert.deepEqual(detail.spotReaudit.sample, d.trust.sample);
   assert.equal(d.trust.sample, 2);
-  assert.doesNotMatch(JSON.stringify(detail), /token|proofUrl|contact|waNumber|comment/i);
+  assert.doesNotMatch(JSON.stringify(detail), /token|proofUrl|contact|phone|email|comment/i);
   // The agent's first action is the dashboard's first action: the biggest HQ blocker and its task.
   const top = [...d.hqClusters].sort((x, y) => y.count - x.count)[0];
   assert.equal(detail.systemicHqFailures[0].hqTaskKey, top.taskKey);

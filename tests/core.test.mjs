@@ -1,7 +1,7 @@
 import './helpers.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { computeExposure, isHQCause, CAUSE_CODES } from '../src/campaign.js';
+import { computeExposure, isHQCause, CAUSE_CODES, parseContact } from '../src/campaign.js';
 import { daysBetween } from '../src/store.js';
 
 test('экспозиция: подтверждённая точка = 0', () => {
@@ -106,4 +106,12 @@ test('phone form speaks Spanish and links to the other two languages', async () 
   assert.match(html, /lang=en">EN</);
   assert.match(html, /lang=ru">RU</);
   assert.doesNotMatch(html, /lang=es">ES</);
+});
+test('a contact gives a phone, an email, or both; junk gives nothing', () => {
+  assert.deepEqual(parseContact('+1 (202) 555-0101'), { phone: '12025550101', email: '' });
+  assert.deepEqual(parseContact('store12@example.com'), { phone: '', email: 'store12@example.com' });
+  assert.deepEqual(parseContact('+7 701 000 00 03, abay@example.com'), { phone: '77010000003', email: 'abay@example.com' });
+  assert.deepEqual(parseContact('call Anna'), { phone: '', email: '' });
+  assert.deepEqual(parseContact('12345'), { phone: '', email: '' });
+  assert.deepEqual(parseContact(''), { phone: '', email: '' });
 });
