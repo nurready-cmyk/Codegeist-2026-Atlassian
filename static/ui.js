@@ -29,12 +29,14 @@ const say = (text, isError = false) => {
 };
 function nearButton() {
   if (!activeButton?.isConnected) return null;
-  let el = activeButton.nextElementSibling;
+  // In a table cell the status goes under the row's buttons, so they do not jump.
+  const cell = activeButton.closest('td');
+  let el = cell ? cell.querySelector(':scope > .near') : activeButton.nextElementSibling;
   if (!el?.classList.contains('near')) {
     el = document.createElement('div');
     el.className = 'near';
     el.setAttribute('role', 'status');
-    activeButton.after(el);
+    if (cell) cell.append(el); else activeButton.after(el);
   }
   return el;
 }
