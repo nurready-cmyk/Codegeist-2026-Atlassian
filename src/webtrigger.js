@@ -12,16 +12,30 @@ import { t, pickLang, LANGS } from './i18n.js';
  * The only public surface: GET serves the location's form, POST accepts the proof. No account needed.
  * Protection: random token per location × campaign, expiry, revocation, rate limit.
  */
+/**
+ * Headers for the public pages: no outside scripts or frames, no caching of a page that holds
+ * a link token, and the address (with its token) is never sent on to other sites.
+ */
+export const SECURITY_HEADERS = {
+  'Content-Security-Policy': ["default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"],
+  'X-Content-Type-Options': ['nosniff'],
+  'Referrer-Policy': ['no-referrer'],
+  'Cache-Control': ['no-store'],
+  'X-Robots-Tag': ['noindex'],
+};
 const json = (statusCode, obj) => ({
   statusCode,
-  headers: { 'Content-Type': ['application/json; charset=utf-8'] },
+  headers: { 'Content-Type': ['application/json; charset=utf-8'], ...SECURITY_HEADERS },
   body: JSON.stringify(obj),
 });
 const html = (statusCode, body) => ({
   statusCode,
-  headers: { 'Content-Type': ['text/html; charset=utf-8'] },
+  headers: { 'Content-Type': ['text/html; charset=utf-8'], ...SECURITY_HEADERS },
   body,
 });
+/** Links carry 40 hex characters (see issueToken); anything else is refused before it touches storage. */
+const TOKEN_FORMAT = /^[a-f0-9]{40}$/;
+const SUBMISSION_FORMAT = /^[A-Za-z0-9_-]{1,64}$/;
 
 async function loadContext(token) {
   const tok = await get(`token:${token}`);
@@ -43,6 +57,7 @@ export async function handler(event) {
     const asked = event.queryParameters?.lang?.[0];
     const requested = LANGS.includes(asked) ? asked : '';
     if (!token) return json(400, { error: 'token required' });
+    if (!TOKEN_FORMAT.test(token)) return html(403, renderProofPage({ lang: requested || 'en', error: t(requested || 'en', 'e_link') }));
     if (!(await rateLimit(token))) return json(429, { error: t(requested || 'en', 'e_busy') });
 
     if ((event.method || 'GET').toUpperCase() === 'POST') return await submitProof(token, event, requested);
@@ -64,11 +79,7 @@ export async function handler(event) {
 
 /** The admin's contact page: the key was made by an admin in the dashboard and expires in 15 minutes. */
 async function contactPage(key) {
-  const page = (statusCode, body) => ({
-    statusCode,
-    headers: { 'Content-Type': ['text/html; charset=utf-8'], 'Cache-Control': ['no-store'], 'Referrer-Policy': ['no-referrer'], 'X-Robots-Tag': ['noindex'] },
-    body,
-  });
+  const page = html;
   if (!/^[a-f0-9]{32}$/.test(key)) return page(400, renderContactPage({ error: t('en', 'c_expired') }));
   if (!(await rateLimit(`contact:${key}`))) return json(429, { error: t('en', 'e_busy') });
   const rec = await get(`contact:${key}`);
@@ -98,7 +109,7 @@ async function submitProof(token, event, requested) {
     return json(400, { error: 'invalid json' });
   }
   const { submissionId, results = [], causeCode = '', comment = '', photoBase64 = '', fingerprint = '' } = payload;
-  if (!submissionId || typeof submissionId !== 'string' || submissionId.length > 64) {
+  if (typeof submissionId !== 'string' || !SUBMISSION_FORMAT.test(submissionId)) {
     return json(400, { error: 'submissionId required' });
   }
   if (await get(`submission:${submissionId}`)) return json(200, { ok: true, duplicate: true });

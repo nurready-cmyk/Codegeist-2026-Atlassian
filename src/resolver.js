@@ -3,7 +3,7 @@ import { webTrigger } from '@forge/api';
 import { get, set, logEvent, assignKey } from './store.js';
 import {
   createCampaignRecord, addLocationsBatch, isHQCause, isVerified, importLocationsFlow,
-  issueToken, revokeToken, setSourceIssue, canSubmitProof, parseContact, BATCH_SIZE,
+  issueToken, revokeToken, setSourceIssue, canSubmitProof, parseContact, LIMITS, BATCH_SIZE,
 } from './campaign.js';
 import { campaignOverview, inChunks, visibleCampaigns } from './overview.js';
 import { scheduleReaudit, processDueReaudits, closeReaudit } from './reaudit.js';
@@ -64,6 +64,9 @@ resolver.define('createCampaign', async ({ payload }) => {
   await requireProjectAdmin(projectKey);
   const requirements = String(requirementsText || '').split('\n').map((l) => l.trim()).filter(Boolean).map((label) => ({ label }));
   if (!String(name || '').trim()) throw new Error('Enter the campaign name.');
+  if (String(name).trim().length > LIMITS.name) throw new Error(`The campaign name is longer than ${LIMITS.name} characters.`);
+  if (requirements.length > LIMITS.requirements) throw new Error(`Use at most ${LIMITS.requirements} requirements.`);
+  if (requirements.some((r) => r.label.length > LIMITS.requirement)) throw new Error(`Each requirement must be at most ${LIMITS.requirement} characters.`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline || '')) throw new Error('Choose the deadline.');
   if (Number(upliftLow) > Number(upliftHigh)) throw new Error('The low estimate is larger than the high estimate.');
   if (sourceIssueKey && !(/^[A-Z][A-Z0-9_]*-\d+$/.test(sourceIssueKey) && (await canSeeIssue(sourceIssueKey)))) {

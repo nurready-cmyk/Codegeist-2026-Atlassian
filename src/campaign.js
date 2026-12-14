@@ -167,14 +167,21 @@ export function parseContact(contact) {
   return { phone: digits.length >= 10 && digits.length <= 15 ? digits : '', email };
 }
 
+/** Limits on what an administrator types: enough for real use, small enough for one storage record. */
+export const LIMITS = { name: 120, requirements: 20, requirement: 200, importLines: 500, location: 100, region: 60, contact: 120 };
+
 /** CSV import: name;region;contact, one location per line. */
 export async function importLocationsFlow(csv) {
   const lines = String(csv || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  if (lines.length > LIMITS.importLines) throw new Error(`Import at most ${LIMITS.importLines} locations at a time.`);
   let created = 0, skipped = 0;
   const items = [];
   for (const line of lines) {
     const [name, region = '', contact = ''] = line.split(/[;\t]/).map((s) => s.trim());
     if (!name) continue;
+    if (name.length > LIMITS.location || region.length > LIMITS.region || contact.length > LIMITS.contact) {
+      throw new Error(`Line "${name.slice(0, 40)}" is too long: name up to ${LIMITS.location}, region ${LIMITS.region}, contact ${LIMITS.contact} characters.`);
+    }
     const base = `loc_${name.toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '_')}`;
     let id = base;
     const existing = await get(`location:${id}`);

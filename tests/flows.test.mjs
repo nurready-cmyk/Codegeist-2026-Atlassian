@@ -380,3 +380,34 @@ test('contact page: admins only, contact stays out of the URL, key expires, mess
   assert.equal((await webtrigger({ method: 'GET', queryParameters: { contact: [key] } })).statusCode, 403);
   assert.equal((await webtrigger({ method: 'GET', queryParameters: { contact: ['../etc'] } })).statusCode, 400);
 });
+
+test('public pages: bad link shapes never reach storage, safety headers on every answer', async () => {
+  const { token } = await campaignWithPoint();
+  for (const bad of ['x', '../../etc', 'A'.repeat(40), `${token}0`]) {
+    const res = await webtrigger({ method: 'GET', queryParameters: { token: [bad] } });
+    assert.equal(res.statusCode, 403, bad);
+    assert.equal(await get(`rl:${bad}`), undefined, 'no rate-limit record for a malformed link');
+  }
+
+  const page = await webtrigger({ method: 'GET', queryParameters: { token: [token] } });
+  assert.equal(page.statusCode, 200);
+  const csp = page.headers['Content-Security-Policy'][0];
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.match(csp, /connect-src 'self'/);
+  assert.deepEqual(page.headers['Referrer-Policy'], ['no-referrer']);
+  assert.deepEqual(page.headers['X-Content-Type-Options'], ['nosniff']);
+  assert.deepEqual(page.headers['Cache-Control'], ['no-store']);
+
+  const odd = await webtrigger({ method: 'POST', queryParameters: { token: [token] }, body: JSON.stringify({ submissionId: 'a/b:c', photoBase64: JPEG }) });
+  assert.equal(odd.statusCode, 400);
+});
+
+test('admin input limits: long names, too many requirements and oversized imports are refused', async () => {
+  jira.granted = ADMIN;
+  const base = { deadline: '2026-12-31', upliftLow: 1, upliftHigh: 2, projectKey: 'WF', requirementsText: 'a' };
+  await assert.rejects(invoke('createCampaign', { ...base, name: 'x'.repeat(121) }), /longer than 120/);
+  await assert.rejects(invoke('createCampaign', { ...base, name: 'ok', requirementsText: Array.from({ length: 21 }, (_, i) => `r${i}`).join('\n') }), /at most 20/);
+  await assert.rejects(invoke('createCampaign', { ...base, name: 'ok', requirementsText: 'y'.repeat(201) }), /at most 200/);
+  await assert.rejects(invoke('importLocations', { csv: Array.from({ length: 501 }, (_, i) => `L${i}`).join('\n') }), /at most 500/);
+  await assert.rejects(invoke('importLocations', { csv: `${'n'.repeat(101)};City` }), /too long/);
+});
