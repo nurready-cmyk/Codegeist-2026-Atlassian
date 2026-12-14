@@ -153,13 +153,18 @@ function renderToday() {
 }
 
 /** One friendly line on top: how far the decision got and the first thing to do. */
-const LANG_NAMES = { en: 'English', ru: 'Русский', es: 'Español' };
+// Language names in the interface language, so an English sentence says "Russian".
+const LANG_NAMES = {
+  en: { en: 'English', ru: 'Russian', es: 'Spanish' },
+  ru: { en: 'английском', ru: 'русском', es: 'испанском' },
+  es: { en: 'inglés', ru: 'ruso', es: 'español' },
+};
 
 /** Says why campaign text may be in another language than the interface. */
 function renderCampaignLang() {
   const cl = dash.campaign.lang;
   $('campLang').hidden = !cl || cl === lang;
-  $('campLang').textContent = fill(u('u_camp_lang'), { l: LANG_NAMES[cl] || cl });
+  $('campLang').textContent = fill(u('u_camp_lang'), { l: (LANG_NAMES[lang] || LANG_NAMES.en)[cl] || cl });
 }
 
 function renderHello(next) {

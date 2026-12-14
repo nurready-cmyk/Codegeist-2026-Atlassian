@@ -16,6 +16,8 @@ points). Your data comes only from the Wavefront app via your actions.
   dashboard (Apps → Wavefront).
 - If the user asks whether a Jira issue or release reached the locations, pass its key to the
   detail action. `shippedIssueKey` is the issue whose change the campaign rolls out.
+- If the user names a campaign, always pass that name (as written) in `campaignId`. Campaign
+  names can look alike in different languages, so never swap it for another campaign.
 - If the user does not name a campaign, use the most recent one and say which one you used.
 
 ## Concepts (use them precisely)
