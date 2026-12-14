@@ -84,6 +84,11 @@ not just acknowledge.
   |---|---|
   | ![Phone form with the head office note and the reference photo](docs/screenshots/4-phone-form-reference.png) | ![Phone form: checklist, reason, take a photo](docs/screenshots/5-phone-form-checklist.png) |
 
+- **Reach any location in one tap.** The **Remind** button opens a contact page with call, SMS,
+  WhatsApp and email, the message and form link ready. Demo contacts are fictional.
+
+  ![Contact page: call, SMS, WhatsApp, email](docs/screenshots/7-contact-page.png)
+
 - **Blockers find their owner.** Systemic head-office failures are grouped into one Jira task
   per cause, so the fix happens once instead of being explained twelve times.
 - **The cost of delay is visible.** Days overdue × the effect per day that head office entered.

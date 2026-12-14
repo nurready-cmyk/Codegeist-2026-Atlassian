@@ -85,6 +85,11 @@ Wavefront convierte una decisión de la oficina central en trabajo de Jira que c
   |---|---|
   | ![Formulario en el móvil con la nota de la oficina central y la referencia](docs/screenshots/4-phone-form-reference.png) | ![Formulario en el móvil: lista, motivo, foto](docs/screenshots/5-phone-form-checklist.png) |
 
+- **Contactar con cualquier local en un toque.** El botón **Recordar** abre una página para llamar,
+  enviar SMS, WhatsApp o email, con el mensaje y el enlace listos. Los contactos demo son ficticios.
+
+  ![Página de contacto: llamada, SMS, WhatsApp, email](docs/screenshots/7-contact-page.png)
+
 - **Los bloqueos encuentran a su responsable.** Los fallos sistémicos de la oficina central se
   agrupan en una tarea de Jira por causa: se arregla una vez en lugar de explicarse doce.
 - **El coste del retraso es visible.** Días de retraso × el efecto por día que indicó la oficina
