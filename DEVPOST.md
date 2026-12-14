@@ -4,7 +4,7 @@
 > - [x] Deployed to production; installation link created and checked (install page opens)
 > - [x] Screenshots in `docs/screenshots/`
 > - [ ] Demo video: public on YouTube, under 5 minutes, link added below and in the README
-> - [ ] "Inspiration" confirmed by the author as true, or rewritten in their words
+> - [x] "Inspiration" chosen by the author (a "picture this" scenario, not a claimed personal story)
 > - [ ] Repository made public (the support link and README must open for judges)
 > - [ ] Installation from the link tested on a second Jira site
 
@@ -26,16 +26,15 @@ happened, routes blockers to the team that can fix them, and shows the cost of e
 
 ## Inspiration
 
-<!-- CONFIRM: replace with the author's own story if there is one; never invent one. -->
+Picture a Monday. Head office launches a new winter menu in twelve coffee shops. By Friday the
+chat says "ok" twelve times. But in reality, one shop still has the old menu board, in another
+the new drink can't be rung up at the till, and somewhere else the menu went up and came down
+three days later.
 
-Every chain we looked at works the same way. Head office decides something every week: a new
-menu, a price change, a register update, a safety rule. Then the decision disappears into chats.
-"Done" is a manager's reply, not a fact. "88% complete" in a spreadsheet usually means "88% of
-managers answered". When ten stores fail for the same reason, head office hears ten different
-excuses, and the team that could fix the real cause in an hour never hears about it.
+Head office doesn't see any of this. It calls, asks again, collects excuses, and doesn't know
+that half of them are about the same broken delivery. It doesn't know what this costs either.
 
-Jira already knows when a change is shipped. Nobody knows when it is delivered. We wanted to
-close that gap without asking a single store employee to install anything.
+I built Wavefront for that Friday.
 
 ## What it does
 
