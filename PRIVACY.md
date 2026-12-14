@@ -4,13 +4,15 @@ Wavefront is a Forge app for Jira that tracks execution of management decisions 
 distributed locations (retail stores, coffee shops, service points). This document
 describes what data the app handles, where it lives, and who can see it.
 
+Last updated: December 14, 2026.
+
 ## Data the app stores
 
 **In Forge hosted storage (KVS), within the Atlassian site where the app is installed:**
 
 - Campaigns: name, deadline, expected effect range (entered by HQ), requirement checklist.
-- Locations: name, region, and a free-text contact field (e.g. a manager's phone number)
-  entered by HQ during CSV import.
+- Locations: name, region, and an optional contact field (a phone number and/or an email
+  of the location) entered by HQ during CSV import.
 - Assignments: status per location, Jira issue keys, verifier's Atlassian account ID,
   rejection notes.
 - Proof metadata: submission ID, Jira attachment IDs, checklist results, failure cause
@@ -26,6 +28,7 @@ describes what data the app handles, where it lives, and who can see it.
 - Re-audit (spot-check) schedules and outcomes.
 - An event journal per assignment (last 50 events: who/when/what).
 - Rate-limit buckets (timestamps per token).
+- Contact-page keys: a random key per opened contact page, valid for 15 minutes.
 
 **In Jira (the customer's site):** epics, per-location tasks, comments, issue links,
 and proof photo attachments, created via the Jira REST API with the `wavefront` label.
@@ -34,13 +37,17 @@ and proof photo attachments, created via the Jira REST API with the `wavefront` 
 
 - No analytics, tracking, or telemetry. No cookies (the proof page uses a URL token only).
 - The app declares no third-party endpoints; its own data stays on the Atlassian platform
-  (see the WhatsApp note below).
+  (see the note on contacting locations below).
 - No collection of submitter identity: location staff submit proof via a link, without
   accounts. The app does not ask for their names, emails, or phone numbers.
-- Location contact details are sent to the browser only for project administrators, and only
-  as the phone number used to open WhatsApp. Other users do not receive them.
-- Opening WhatsApp is the user's own action: it opens `wa.me` with that number and a message
-  containing the campaign name, location name and proof link. WhatsApp's terms apply to it.
+- Location contact details are shown only to project administrators, on a contact page they
+  open from the dashboard. The phone number and email are never put in a URL: the page reads
+  them on the server by a random key that expires after 15 minutes. Other users never
+  receive them.
+- Calling, texting, emailing or opening WhatsApp from that page is the administrator's own
+  action in their own phone or mail app. The prepared message contains the campaign name,
+  location name, deadline and proof link. The terms of that phone, mail or WhatsApp service
+  apply to it.
 
 ## Who can see what
 
