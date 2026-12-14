@@ -37,7 +37,7 @@ export function renderContactPage({ lang = 'en', location = '', phone = '', emai
   .dim { color:#626f86; font-size:14px; }
   .btn { display:block; box-sizing:border-box; width:100%; margin:10px 0; padding:14px 16px; border-radius:8px; background:#0c66e4; color:#fff; text-decoration:none; font-weight:600; }
   .btn b { font-weight:400; opacity:.9; }
-  textarea { width:100%; box-sizing:border-box; min-height:110px; font:14px/20px inherit; border:1px solid #8590a2; border-radius:6px; padding:8px; }
+  textarea { width:100%; box-sizing:border-box; min-height:110px; font-family:inherit; font-size:14px; line-height:20px; border:1px solid #8590a2; border-radius:6px; padding:8px; }
   button { margin-top:8px; padding:10px 16px; border:0; border-radius:6px; background:#e9ebee; color:#172b4d; font:inherit; }
   .err { background:#ffeceb; color:#ae2e24; padding:12px; border-radius:8px; }
 </style>
