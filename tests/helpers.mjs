@@ -1,4 +1,6 @@
 /** Поддельная платформа Forge для тестов: KVS в памяти и Jira REST. */
+import { retryTiming } from '../src/retry.js';
+retryTiming.baseMs = 1; // tests do not wait like a real busy Jira
 const store = new Map();
 globalThis.__WF_TEST_KVS__ = {
   get: async (k) => structuredClone(store.get(k)),
@@ -15,6 +17,7 @@ export const jira = {
   attachments: new Map(), // id -> bytes
   created: [],            // issuetype of every created issue
   failIssueFor: null,     // substring of a summary whose creation must fail
+  throttle: 0,            // the next N issue creations answer 429, as a busy Jira does
 };
 
 const reply = (status, body) => new Response(body === null ? null : JSON.stringify(body), { status });
@@ -50,6 +53,7 @@ globalThis.__forge_fetch__ = async (info, path, init = {}) => {
       { id: '9', name: 'Эпик', subtask: false, hierarchyLevel: 1 },
     ] });
   }
+  if (path === '/rest/api/3/issue' && jira.throttle > 0) { jira.throttle--; return reply(429, { errorMessages: ['rate limited'] }); }
   if (path === '/rest/api/3/issue' && jira.failIssueFor && JSON.parse(init.body).fields.summary.includes(jira.failIssueFor)) {
     return reply(429, { errorMessages: ['rate limited'] });
   }

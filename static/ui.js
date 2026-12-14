@@ -58,9 +58,9 @@ function applyStrings() {
 }
 
 async function load(selectId) {
-  boot = await invoke('getBootstrap');
   const sel = $('campaignSelect');
   const current = selectId || sel.value;
+  boot = await invoke('getBootstrap', { campaignId: current });
   sel.innerHTML = boot.campaigns.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   if (boot.campaigns.some((c) => c.id === current)) sel.value = current;
   else if (boot.campaigns.length) sel.value = boot.campaigns.at(-1).id;
@@ -69,7 +69,8 @@ async function load(selectId) {
   $('dash').hidden = !boot.campaigns.length;
   for (const id of ['btnReaudit', 'importBtn', 'demoBtn', 'resetDemoBtn']) $(id).disabled = !boot.isAdmin;
   renderPicks();
-  if (boot.campaigns.length) await loadDash();
+  if (boot.dashboard?.campaign.id === sel.value) show(boot.dashboard);
+  else if (boot.campaigns.length) await loadDash();
 }
 
 function renderPicks() {
@@ -78,10 +79,24 @@ function renderPicks() {
 }
 
 async function loadDash() {
-  const campaignId = $('campaignSelect').value;
-  dash = await invoke('getDashboard', { campaignId });
-  reference = dash.campaign.hasReference ? (await invoke('getReference', { campaignId })).photo : '';
+  show(await invoke('getDashboard', { campaignId: $('campaignSelect').value }));
+}
+
+/** The dashboard draws at once; the reference picture arrives next to the proof photos. */
+function show(data) {
+  dash = data;
+  reference = '';
   render();
+  if (dash.campaign.hasReference) loadReference(dash.campaign.id);
+}
+
+async function loadReference(campaignId) {
+  try {
+    const { photo } = await invoke('getReference', { campaignId });
+    if (dash.campaign.id !== campaignId) return;
+    reference = photo;
+    renderReference();
+  } catch { /* the reference is a hint; the dashboard works without it */ }
 }
 
 const WAVE_KINDS = ['done', 'recheck', 'review', 'blocked', 'silent'];
@@ -166,7 +181,8 @@ function renderReference() {
   const button = (label) => (dash.canManage ? `<button class="small" data-act="pickReference">${label}</button>` : '');
   $('reference').innerHTML = reference
     ? `<img data-act="zoom" alt="${esc(u('u_reference'))}" src="${esc(reference)}" />${button(u('u_ref_replace'))}`
-    : `<div class="none dim">${u('u_ref_none')}</div>${button(u('u_ref_add'))}`;
+    : dash.campaign.hasReference ? `<div class="none dim">${u('u_loading')}</div>`
+      : `<div class="none dim">${u('u_ref_none')}</div>${button(u('u_ref_add'))}`;
 }
 
 function render() {
@@ -288,12 +304,14 @@ const go = (url) => (matchMedia('(pointer: coarse)').matches ? router.navigate(u
 const card = (aKey, container = 'verify') => [...$(container).querySelectorAll('[data-card]')].find((el) => el.dataset.card === aKey);
 
 /** Photos are loaded one by one so a large queue does not hold up the page. */
+/** Photos load three at a time: one by one took a second each, all at once would crowd Jira. */
 async function loadEvidence(points) {
   const campaignId = dash.campaign.id;
-  for (const p of points.slice(0, 12)) {
-    if (dash.campaign.id !== campaignId) return;
-    await showEvidence(p.aKey);
-  }
+  const queue = points.slice(0, 12);
+  const worker = async () => {
+    while (queue.length && dash.campaign.id === campaignId) await showEvidence(queue.shift().aKey);
+  };
+  await Promise.all([worker(), worker(), worker()]);
   for (const p of points.slice(12)) {
     const el = card(p.aKey);
     if (el) el.querySelector('.photo').innerHTML = `<button class="small" data-act="evidence">${u('u_show_proof')}</button>`;

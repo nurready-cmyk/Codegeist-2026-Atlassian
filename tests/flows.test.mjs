@@ -411,3 +411,26 @@ test('admin input limits: long names, too many requirements and oversized import
   await assert.rejects(invoke('importLocations', { csv: Array.from({ length: 501 }, (_, i) => `L${i}`).join('\n') }), /at most 500/);
   await assert.rejects(invoke('importLocations', { csv: `${'n'.repeat(101)};City` }), /too long/);
 });
+
+test('plan B: a busy Jira (429) is asked again, and gives up after two retries', async () => {
+  jira.throttle = 2;
+  const { campaign } = await campaignWithPoint();
+  assert.ok(campaign.epicKey, 'created after two 429 answers');
+  assert.equal(jira.throttle, 0);
+
+  jira.throttle = 3;
+  await assert.rejects(campaignWithPoint(), /429/);
+  jira.throttle = 0;
+});
+
+test('one round trip: bootstrap carries the dashboard of the asked campaign, admin fields only for admins', async () => {
+  const { campaign } = await campaignWithPoint();
+  jira.granted = PROJECT_ADMIN;
+  const boot = await invoke('getBootstrap', { campaignId: campaign.id });
+  assert.equal(boot.dashboard.campaign.id, campaign.id);
+  assert.ok(boot.dashboard.points[0].proofUrl);
+  jira.granted = VIEWER;
+  const seen = await invoke('getBootstrap', { campaignId: 'unknown' });
+  assert.equal(seen.dashboard.campaign.id, seen.campaigns.at(-1).id, 'unknown id falls back to the newest');
+  assert.equal(seen.dashboard.points[0].proofUrl, undefined);
+});

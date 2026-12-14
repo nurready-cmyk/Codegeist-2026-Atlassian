@@ -43,12 +43,23 @@ async function loadAssignmentAsAdmin(aKey) {
 
 /* ---------- Lists ---------- */
 
-resolver.define('getBootstrap', async () => {
-  const campaigns = (await visibleCampaigns()).map((v) => v.campaign);
-  const locations = (await inChunks(await get('locations:index', []), (id) => get(`location:${id}`)))
-    .filter(Boolean)
-    .map(({ id, name, region, demo }) => ({ id, name, region, demo: Boolean(demo) })); // contacts stay on the server
-  return { campaigns, locations, isAdmin: await isJiraAdmin(), batchSize: BATCH_SIZE };
+/**
+ * Everything the page needs to open, in one round trip: campaigns, locations and the dashboard
+ * of the campaign to show (the one asked for, else the newest).
+ */
+resolver.define('getBootstrap', async ({ payload } = {}) => {
+  const visible = await visibleCampaigns();
+  const shown = visible.find((v) => v.campaign.id === payload?.campaignId) || visible.at(-1);
+  const [locations, isAdmin, dashboard] = await Promise.all([
+    inChunks(await get('locations:index', []), (id) => get(`location:${id}`)),
+    isJiraAdmin(),
+    shown ? buildDashboard(shown.campaign, shown) : null,
+  ]);
+  return {
+    campaigns: visible.map((v) => v.campaign),
+    locations: locations.filter(Boolean).map(({ id, name, region, demo }) => ({ id, name, region, demo: Boolean(demo) })), // contacts stay on the server
+    isAdmin, batchSize: BATCH_SIZE, dashboard,
+  };
 });
 
 resolver.define('importLocations', async ({ payload }) => {
@@ -88,21 +99,27 @@ resolver.define('addCampaignLocations', async ({ payload }) => {
 
 resolver.define('getDashboard', async ({ payload }) => {
   const campaign = await loadCampaign(payload.campaignId);
-  const { canView, canManage } = await projectAccess(campaign.projectKey);
-  if (!canView) throw new Error('Not allowed: you have no access to the campaign project.');
-  const overview = await campaignOverview(campaign);
+  const access = await projectAccess(campaign.projectKey);
+  if (!access.canView) throw new Error('Not allowed: you have no access to the campaign project.');
+  return buildDashboard(campaign, access);
+});
 
-  // The app asks Forge for the form address itself: a judge's site has no CLI access.
-  let base = '';
-  let linkError = false;
-  if (canManage) {
-    try {
-      base = await webTrigger.getUrl('proof');
-    } catch (e) {
-      console.error('web trigger url failed', e);
-      linkError = true;
-    }
+/** The form address comes from Forge itself (a judge's site has no CLI access); '' with linkError if Forge fails. */
+async function formBase() {
+  try {
+    return { base: await webTrigger.getUrl('proof'), linkError: false };
+  } catch (e) {
+    console.error('web trigger url failed', e);
+    return { base: '', linkError: true };
   }
+}
+
+async function buildDashboard(campaign, { canManage }) {
+  // The two slow reads do not depend on each other.
+  const [overview, { base, linkError }] = await Promise.all([
+    campaignOverview(campaign),
+    canManage ? formBase() : { base: '', linkError: false },
+  ]);
 
   const points = await inChunks(overview.points, async ({ aKey, a, loc, exposure }) => {
     const point = {
@@ -138,7 +155,7 @@ resolver.define('getDashboard', async ({ payload }) => {
     queue: points.filter((p) => !isVerified(p.status)).sort((x, y) => y.exposure.high - x.exposure.high),
     trust: overview.spotReaudit,
   };
-});
+}
 
 /* ---------- Reference photo ---------- */
 

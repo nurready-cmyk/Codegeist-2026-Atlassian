@@ -34,16 +34,15 @@ export async function campaignOverview(campaign) {
   }
 
   // Re-audit results of THIS campaign only; sample facts, never extrapolated.
+  // All 14 days are read at once: one after another they added up to about a second.
   let passed = 0, failed = 0;
   const prefix = `assign:${campaign.id}:`;
-  for (let i = 0; i < 14; i++) {
-    const day = todayKey(new Date(Date.now() - i * 86400000));
-    for (const aKey of await get(`reaudit:due:${day}`, [])) {
-      if (!aKey.startsWith(prefix)) continue;
-      const rec = await get(`reaudit:${aKey}:${day}`);
-      if (rec?.outcome === 'passed') passed++;
-      if (rec?.outcome === 'failed') failed++;
-    }
+  const days = Array.from({ length: 14 }, (_, i) => todayKey(new Date(Date.now() - i * 86400000)));
+  const due = await Promise.all(days.map((day) => get(`reaudit:due:${day}`, [])));
+  const records = await inChunks(days.flatMap((day, i) => due[i].filter((aKey) => aKey.startsWith(prefix)).map((aKey) => `reaudit:${aKey}:${day}`)), (key) => get(key));
+  for (const rec of records) {
+    if (rec?.outcome === 'passed') passed++;
+    if (rec?.outcome === 'failed') failed++;
   }
 
   return {
