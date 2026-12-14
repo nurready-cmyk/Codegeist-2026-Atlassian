@@ -10,6 +10,8 @@ const LANG_KEY = 'wavefront.lang';
 const readLang = () => { try { return localStorage.getItem(LANG_KEY); } catch { return null; } };
 let lang = pickLang(readLang());
 const u = (k) => UI[lang][k] ?? UI.en[k] ?? k;
+/** Fills {name} slots of a string: fill('{a} of {b}', { a: 1, b: 2 }). */
+const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => values[key]);
 
 let boot = null;
 let dash = null;
@@ -108,10 +110,10 @@ function renderWave() {
   $('wave').innerHTML = rings.map((ring) => circle(ring.radius, 'stroke="var(--line)" stroke-width="1.5"')
       + `<text x="${c}" y="${c - ring.radius - 12}" text-anchor="middle">${esc(shortDate(ring.day))}</text>`).join('')
     + circle(REACH_RADIUS, 'stroke="var(--acc)" stroke-width="2.5"')
-    + `<text x="${c}" y="${c - REACH_RADIUS - 12}" text-anchor="middle">${u('u_wave_line')}</text>`
     + `<circle cx="${c}" cy="${c}" r="30" fill="var(--text)"/><text x="${c}" y="${c + 4}" text-anchor="middle" style="fill:var(--card);font-weight:700">${u('u_hq_center')}</text>`
     + dots.map((dot) => `<circle class="dot ${dot.kind}" cx="${dot.x}" cy="${dot.y}" r="${dot.r}" tabindex="0" role="button" data-act="dot" data-key="${esc(dot.aKey)}"><title>${esc(name[dot.aKey].location)}</title></circle>`).join('');
   const present = Object.fromEntries(WAVE_KINDS.map((kind) => [kind, dots.filter((d) => d.kind === kind).length]));
+  renderStrip(present, dots.length);
   $('legend').innerHTML = WAVE_KINDS.filter((kind) => present[kind])
     .map((kind) => `<span><i class="${kind}"></i>${u(`u_w_${kind}`)} ${present[kind]}</span>`).join('');
   $('waveInfo').textContent = u('u_wave_hint');
@@ -125,13 +127,30 @@ function renderToday() {
   const waiting = d.points.filter((p) => p.waitingForLocation).length;
   const reviews = d.points.filter((p) => p.status === 'submitted').length;
   const rechecks = d.points.filter((p) => p.status === 'reaudit_pending').length;
-  $('today').innerHTML = [...d.hqClusters].sort((x, y) => y.count - x.count).slice(0, 2).map((cl) => todo('bad',
+  const items = [...d.hqClusters].sort((x, y) => y.count - x.count).slice(0, 2).map((cl) => todo('bad',
       `<b class="n">${cl.count}</b>${esc(causeLabel(lang, cl.code))}`,
       cl.taskKey ? `<button class="small primary" data-act="issue" data-issue="${esc(cl.taskKey)}">${u('u_td_open')}</button>` : '')).join('')
     + (reviews ? todo('warn', count(reviews, u('u_td_review')), show('reviewCard')) : '')
     + (waiting ? todo('', count(waiting, u('u_td_silent')), show('waitingCard')) : '')
-    + (rechecks ? todo('info', count(rechecks, u('u_td_reaudit')), show('reauditCard')) : '')
-    || `<div class="dim">${u('u_td_none')}</div>`;
+    + (rechecks ? todo('info', count(rechecks, u('u_td_reaudit')), show('reauditCard')) : '');
+  $('today').innerHTML = items || `<div class="dim">${u('u_td_none')}</div>`;
+  return $('today').querySelector('.todo > span')?.innerHTML || '';
+}
+
+/** One friendly line on top: how far the decision got and the first thing to do. */
+function renderHello(next) {
+  const k = dash.kpi;
+  const all = k.total > 0 && k.verified === k.total;
+  $('hello').textContent = all ? u('u_hello_all') : fill(u('u_hello'), { v: k.verified, n: k.total });
+  // `next` is markup renderToday already escaped.
+  $('helloSub').innerHTML = next ? `${esc(u('u_hello_next'))} ${next}` : esc(u('u_hello_none'));
+}
+
+/** The same counts as the wave legend, as one bar. */
+function renderStrip(present, total) {
+  $('strip').innerHTML = WAVE_KINDS.filter((kind) => present[kind])
+    .map((kind) => `<i class="${kind}" style="width:${(present[kind] / total) * 100}%"></i>`).join('');
+  $('strip').setAttribute('aria-label', WAVE_KINDS.filter((kind) => present[kind]).map((kind) => `${u(`u_w_${kind}`)} ${present[kind]}`).join(', '));
 }
 
 function renderReference() {
@@ -150,7 +169,7 @@ function render() {
 
   renderStats();
   renderWave();
-  renderToday();
+  renderHello(renderToday());
   renderReference();
 
   const waiting = byStatus('submitted');
@@ -423,4 +442,17 @@ $('langSelect').onchange = () => {
 $('langSelect').value = lang;
 $('cCurrency').innerHTML = CURRENCIES.map((c) => `<option>${c}</option>`).join('');
 applyStrings();
-act(null, () => load());
+async function start() {
+  $('booting').hidden = false;
+  $('bootRetry').hidden = true;
+  $('bootText').textContent = u('u_booting');
+  try {
+    await load();
+    $('booting').hidden = true;
+  } catch (e) {
+    $('bootText').textContent = `${u('u_boot_failed')} ${e.message}`;
+    $('bootRetry').hidden = false;
+  }
+}
+$('bootRetry').onclick = start;
+start();
