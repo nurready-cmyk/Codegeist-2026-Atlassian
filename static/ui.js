@@ -32,7 +32,7 @@ const say = (text, isError = false) => {
 function nearButton() {
   if (!activeButton?.isConnected) return null;
   // In a table cell the status goes under the row's buttons, so they do not jump.
-  const cell = activeButton.closest('td');
+  const cell = activeButton.closest('td, .item');
   let el = cell ? cell.querySelector(':scope > .near') : activeButton.nextElementSibling;
   if (!el?.classList.contains('near')) {
     el = document.createElement('div');
@@ -44,8 +44,10 @@ function nearButton() {
 }
 /** One action at a time per button; errors are shown on the page (alert() is blocked in the Forge sandbox). */
 async function act(button, fn) {
-  document.querySelectorAll('.near').forEach((el) => el.remove());
-  activeButton = button;
+  // The ready-message panel stays while its own Copy button is used.
+  const keep = button?.closest('.compose');
+  document.querySelectorAll('.near').forEach((el) => { if (el !== keep) el.remove(); });
+  activeButton = keep ? null : button;
   if (button) button.disabled = true;
   say('');
   try { await fn(); } catch (e) { say(`${u('u_error')}: ${e.message}`, true); } finally { if (button) button.disabled = false; }
@@ -276,18 +278,34 @@ function channels(p, remind) {
     + (p.phone ? ' ' + button('call', u('u_call')) : '');
 }
 
-/** The address each channel opens; the text is in the campaign's language, the one the location reads. */
-function channelUrl(kind, p, remind) {
+/** The message and the address each channel opens; the text is in the campaign's language, the one the location reads. */
+function channelMessage(kind, p, remind) {
   const L = dash.campaign.lang;
   const subject = `${remind ? t(L, 'm_remind') : t(L, 'p_title')}: ${dash.campaign.name} — ${p.location}`;
   const text = `${subject}. ${t(L, 'p_due')}: ${dash.campaign.deadline}. ${p.proofUrl}`;
   const phone = p.phone ? `+${p.phone}` : '';
-  return {
+  const url = {
     whatsapp: `https://wa.me/${p.phone || ''}?text=${encodeURIComponent(text)}`,
     sms: `sms:${phone}?&body=${encodeURIComponent(text)}`, // "?&body" works on both iPhone and Android
     email: `mailto:${p.email || ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`,
     call: `tel:${phone}`,
   }[kind];
+  return { url, text, to: kind === 'email' ? p.email : phone };
+}
+
+/**
+ * Jira opens only web links from an app (WhatsApp is one). SMS, email and calls cannot be opened
+ * from inside Jira, so the ready message, the address and an "open" link are shown to use by hand.
+ */
+async function openChannel(kind, p, remind, button) {
+  const { url, text, to } = channelMessage(kind, p, remind);
+  if (url.startsWith('https:')) return router.open(url);
+  const box = document.createElement('div');
+  box.className = 'near compose';
+  box.innerHTML = `<div>${esc(u(kind === 'call' ? 'u_call_to' : 'u_send_to'))} <b>${esc(to || u('u_no_contact'))}</b>`
+    + ` <a href="${esc(url)}" target="_blank" rel="noopener">${u('u_open_app')}</a></div>`
+    + (kind === 'call' ? '' : `<textarea readonly rows="3">${esc(text)}</textarea><button class="small" data-act="copyText">${u('u_copy')}</button>`);
+  (button.closest('td, .item') || button.parentElement).append(box);
 }
 
 const card = (aKey, container = 'verify') => [...$(container).querySelectorAll('[data-card]')].find((el) => el.dataset.card === aKey);
@@ -406,11 +424,17 @@ const ACTIONS = {
   send: async (b, aKey) => {
     const p = dash.points.find((x) => x.aKey === aKey);
     const remind = Boolean(b.dataset.remind);
-    await router.open(channelUrl(b.dataset.kind, p, remind));
-    if (remind) {
-      await invoke('markReminded', { aKey });
-      await loadDash();
-    }
+    b.closest('td, .item')?.querySelector('.compose')?.remove();
+    await openChannel(b.dataset.kind, p, remind, b);
+    // Kept on screen: a reload would erase the message the user still has to copy.
+    if (remind) await invoke('markReminded', { aKey });
+  },
+  copyText: async (b) => {
+    const area = b.parentElement.querySelector('textarea');
+    area.select();
+    let ok = false;
+    try { await navigator.clipboard.writeText(area.value); ok = true; } catch { ok = document.execCommand('copy'); }
+    b.textContent = u(ok ? 'u_copied_text' : 'u_copy_manual');
   },
   revoke: async (b, aKey) => { await invoke('revokeLink', { aKey }); await loadDash(); },
   reissue: async (b, aKey) => { await invoke('reissueLink', { aKey }); await loadDash(); },
