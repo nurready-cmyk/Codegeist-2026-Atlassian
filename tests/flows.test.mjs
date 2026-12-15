@@ -574,3 +574,17 @@ test('A-8: moving the issue from one Done status to another does not repeat the 
   await onIssueUpdated(done);
   assert.equal(jira.calls.filter((c) => c.method === 'POST' && c.path === '/rest/api/3/issue/WF-902/comment').length, 1);
 });
+
+test('F-01: the list of locations goes only to people who may create a campaign', async () => {
+  await set('location:f01', { id: 'f01', name: 'Secret point 42', region: 'Almaty', contact: '+1 202 555 0142' });
+  await set('locations:index', ['f01']);
+  const names = async () => (await invoke('getBootstrap', {})).locations.map((l) => l.name);
+  jira.granted = [];
+  assert.deepEqual(await names(), [], 'no rights: no locations');
+  jira.granted = VIEWER;
+  assert.deepEqual(await names(), [], 'a viewer does not see the network');
+  jira.granted = PROJECT_ADMIN;
+  assert.deepEqual(await names(), ['Secret point 42'], 'a project admin picks locations for a campaign');
+  jira.granted = ADMIN;
+  assert.deepEqual(await names(), ['Secret point 42']);
+});
