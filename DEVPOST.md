@@ -6,7 +6,7 @@
 > - [ ] Demo video: public on YouTube, under 5 minutes, link added below and in the README
 > - [x] "Inspiration" chosen by the author (a "picture this" scenario, not a claimed personal story)
 > - [ ] Repository made public (the support link and README must open for judges)
-> - [ ] Installation from the link tested on a second Jira site
+> - [x] Installation from the link tested on a second Jira site (Dec 15: install, demo load, accept; Rovo not available on that site)
 
 **Project name:** Wavefront
 
