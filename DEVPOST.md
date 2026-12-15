@@ -16,9 +16,9 @@ happened, routes blockers to the team that can fix them, and shows the cost of e
 
 **Category:** Apps for Specialized Industries (retail and hospitality chains)
 
-**Bonus prize:** Best Agents (Rovo agent, `rovo:agent` with two Forge `action` modules)
+**Bonus prize:** Best Agents (Rovo agent, `rovo:agent` with three Forge `action` modules: two read, one confirmed write)
 
-**Built with:** atlassian-forge, jira, rovo, forge-custom-ui, forge-kvs, web-trigger, scheduled-trigger, javascript, node.js, esbuild
+**Built with:** atlassian-forge, jira, rovo, forge-custom-ui, forge-kvs, web-trigger, scheduled-trigger, jira-events-trigger, javascript, node.js, esbuild
 
 **Links:** GitHub repository · YouTube video · Installation link (see "Installation and testing")
 
