@@ -1,4 +1,4 @@
-import { get, set, logEvent } from './store.js';
+import { get, set, del, logEvent } from './store.js';
 import { attachPhoto } from './jira.js';
 import { routeCause, canSubmitProof, CAUSE_CODES, parseContact } from './campaign.js';
 import { renderProofPage } from './proofPage.js';
@@ -114,16 +114,26 @@ async function submitProof(token, event, requested) {
   } catch {
     return json(400, { error: 'invalid json' });
   }
-  const { submissionId, results = [], causeCode = '', comment = '', photoBase64 = '', fingerprint = '' } = payload;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return json(400, { error: 'invalid body' });
+  // null is read as empty: an empty form field may arrive either way.
+  const { submissionId, results = [] } = payload;
+  const [causeCode, comment, photoBase64, fingerprint] = ['causeCode', 'comment', 'photoBase64', 'fingerprint'].map((k) => payload[k] ?? '');
   if (typeof submissionId !== 'string' || !SUBMISSION_FORMAT.test(submissionId)) {
     return json(400, { error: 'submissionId required' });
   }
-  if (await get(`submission:${submissionId}`)) return json(200, { ok: true, duplicate: true });
+  // The body comes from the public internet: every field must have the type the form sends.
+  if (!Array.isArray(results) || [causeCode, comment, photoBase64, fingerprint].some((v) => typeof v !== 'string')) {
+    return json(400, { error: 'invalid fields' });
+  }
 
   const ctx = await loadContext(token);
   if (ctx.error) return json(403, { error: t(requested || 'en', ctx.error) });
   const { tok, assignment, campaign } = ctx;
   const L = requested || pickLang(campaign.lang);
+
+  // A retry of the same location's send is answered once; another location's id never collides.
+  const marker = `submission:${tok.assignmentKey}:${submissionId}`;
+  if (await get(marker)) return json(200, { ok: true, duplicate: true });
 
   if (!canSubmitProof(assignment.status)) return json(409, { error: t(L, 'e_already') });
   if (causeCode && !Object.hasOwn(CAUSE_CODES, causeCode)) return json(400, { error: 'unknown causeCode' });
@@ -132,18 +142,19 @@ async function submitProof(token, event, requested) {
   if (!isValidImage(bytes)) return json(400, { error: t(L, 'e_not_image') });
 
   // Idempotency marker goes in before external calls.
-  await set(`submission:${submissionId}`, { at: new Date().toISOString(), token });
+  await set(marker, { at: new Date().toISOString() });
 
   let attachmentId = null;
   try {
     attachmentId = await attachPhoto(assignment.issueKey, bytes, `proof-${submissionId}.jpg`);
   } catch (e) {
     console.error('attachment failed', e);
+    await del(marker); // nothing was saved, so the same send may be tried again
     return json(502, { error: t(L, 'e_save') });
   }
 
   // Keep only the campaign's own requirement labels: the body comes from the public internet.
-  const checked = (campaign.requirements || []).map((r, i) => ({ label: r.label, done: Boolean(results[i]?.done) }));
+  const checked = (campaign.requirements || []).map((r, i) => ({ label: r.label, done: Boolean(results[i] && results[i].done) }));
   const duplicateOf = await matchPhoto(campaign.projectKey, { bytes, fingerprint, aKey: tok.assignmentKey })
     .catch((e) => { console.error('photo check failed', e); return null; }); // never blocks a proof
   const proof = {
