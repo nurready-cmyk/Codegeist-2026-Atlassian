@@ -26,12 +26,14 @@ modules:
       actions:
         - wf-list-campaigns
         - wf-campaign-detail
+        - wf-post-status
       conversationStarters:
         - How is the current rollout campaign doing?
         - Any systemic HQ failures right now?
         - What should we fix first?
         - Which locations have not sent proof?
         - Who has to act first, and on which Jira task?
+        - Post the rollout status on the release issue.
       prompt: resource:agent-prompts;analyst-instructions.md
 
   action:
@@ -56,6 +58,31 @@ modules:
             recent campaign is used.
           required: false
           type: string
+    - key: wf-post-status
+      name: Post rollout status to Jira
+      description: Posts a short status of one Wavefront campaign (verified locations, blockers,
+        next step) as a comment on the campaign's Jira issue, written as the current user.
+        Use when the user asks to share, post or update the rollout status. The user confirms first.
+      actionVerb: CREATE
+      function: fn-rovo-post-status
+      inputs:
+        campaignId:
+          title: Campaign ID, name or Jira issue key
+          description: Same as in the detail action. If omitted, the most recent campaign is used.
+          required: false
+          type: string
+        issueKey:
+          title: Jira issue key
+          description: The shipped issue or the campaign epic. If omitted, the shipped issue is used.
+          required: false
+          type: string
+
+  # Изменения статуса задачи, которая выпустила изменение: «Готово», но не дошло
+  trigger:
+    - key: done-guard
+      function: fn-done-guard
+      events:
+        - avi:jira:updated:issue
 
   # Форма доказательства для точек: GET отдаёт HTML-форму, POST принимает результат
   webtrigger:
@@ -79,6 +106,10 @@ modules:
       handler: rovo.listCampaigns
     - key: fn-rovo-campaign-detail
       handler: rovo.campaignDetail
+    - key: fn-rovo-post-status
+      handler: rovo.postStatus
+    - key: fn-done-guard
+      handler: doneGuard.onIssueUpdated
 
 # Статика интерфейсов и инструкции агента (секция верхнего уровня, не внутри modules)
 resources:

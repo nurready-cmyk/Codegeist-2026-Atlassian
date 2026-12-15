@@ -33,6 +33,9 @@ const en = {
   j_reminder: 'Wavefront reminder: proof was sent with the reason', j_action: 'The location manager needs to act.',
   j_rejected: 'Proof rejected by the reviewer', j_resend: 'Please send it again using the same link.', j_no_comment: 'no comment',
   j_reaudit: 'Re-audit', j_reaudit_body: 'Spot re-check of a verified rollout. Check that the result on site still matches the proof.',
+  j_done_guard: 'Wavefront: this issue was moved to Done, but only {v} of {n} locations ({p}%) have proven the change "{c}". Shipped is not delivered yet. See Apps → Wavefront.',
+  j_delivered: 'Wavefront: all {n} locations have proven the change "{c}". Shipped is now delivered.',
+  j_status: 'Wavefront rollout status',
   j_source: 'Original task', j_ra_failed: 'Re-audit FAILED', j_ra_default: 'the result did not hold', j_ra_next: 'Redo the change and send new proof using the same link.',
 };
 
@@ -62,6 +65,9 @@ const ru = {
   j_reminder: 'Напоминание Wavefront: подтверждение отправлено с причиной', j_action: 'Требуется действие управляющего точки.',
   j_rejected: 'Доказательство отклонено проверяющим', j_resend: 'Отправьте повторно по той же ссылке.', j_no_comment: 'без комментария',
   j_reaudit: 'Ре-аудит', j_reaudit_body: 'Выборочная повторная проверка: соответствует ли результат на месте подтверждению.',
+  j_done_guard: 'Wavefront: задачу перевели в «Готово», но изменение «{c}» подтвердили только {v} из {n} точек ({p}%). Выпустили — ещё не значит, что дошло. Подробнее: Приложения → Wavefront.',
+  j_delivered: 'Wavefront: изменение «{c}» подтвердили все {n} точек. Теперь дошло.',
+  j_status: 'Статус внедрения Wavefront',
   j_source: 'Исходная задача', j_ra_failed: 'Ре-аудит НЕ пройден', j_ra_default: 'результат не сохранился', j_ra_next: 'Повторите внедрение и отправьте новое подтверждение по той же ссылке.',
 };
 
@@ -127,6 +133,9 @@ const es = {
   j_no_comment: "sin comentario",
   j_reaudit: "Re-verificación",
   j_reaudit_body: "Re-verificación al azar de una implantación verificada. Compruebe que el resultado en el local sigue coincidiendo con la prueba.",
+  j_done_guard: "Wavefront: esta incidencia pasó a Hecho, pero solo {v} de {n} locales ({p}%) han demostrado el cambio \"{c}\". Lanzado todavía no es entregado. Ver Apps → Wavefront.",
+  j_delivered: "Wavefront: los {n} locales han demostrado el cambio \"{c}\". Ahora sí está entregado.",
+  j_status: "Estado del despliegue de Wavefront",
   j_source: "Tarea original",
   j_ra_failed: "Re-verificación FALLIDA",
   j_ra_default: "el resultado no se mantuvo",

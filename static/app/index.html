@@ -23,6 +23,7 @@
   button.primary { background:var(--acc); color:var(--on-acc); }
   button.primary:hover:not(:disabled) { background:var(--acc-hover); }
   button.danger { color:var(--bad-text); }
+  .guard { margin:8px 0; padding:8px 12px; border-left:4px solid var(--bad); background:var(--ds-background-danger, #ffeceb); color:var(--bad-text); border-radius:3px; font-weight:500; }
   button.small { min-height:24px; padding:0 8px; font-size:14px; }
   button:disabled { background:var(--ds-background-disabled, #091e4208); color:var(--ds-text-disabled, #091e424f); cursor:not-allowed; }
   :focus-visible { outline:2px solid var(--ds-border-focused, #388bff); outline-offset:2px; }
@@ -160,6 +161,7 @@
       <h2 id="hello"></h2>
       <div class="dim" id="campLang" hidden></div>
       <div class="sub" id="helloSub"></div>
+      <div class="guard" id="doneGuard" role="alert" hidden></div>
       <div class="strip" id="strip" role="img"></div>
       <div class="stats"><div id="stats" class="stats"></div><span class="spacer"></span><div id="sourceLine" hidden></div></div>
     </div>

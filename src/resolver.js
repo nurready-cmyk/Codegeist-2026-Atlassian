@@ -12,6 +12,7 @@ import { startDemo, finishDemo, resetDemoFlow } from './demo.js';
 import { isJiraAdmin, projectAccess, requireJiraAdmin, requireProjectAdmin } from './authz.js';
 import { isValidImage } from './validate.js';
 import { t } from './i18n.js';
+import { settleDoneGuard } from './doneGuard.js';
 
 const CONTACT_PAGE_MS = 15 * 60 * 1000;
 
@@ -149,6 +150,7 @@ async function buildDashboard(campaign, { canManage }) {
       id: campaign.id, name: campaign.name, deadline: campaign.deadline, epicKey: campaign.epicKey,
       currency: campaign.currency, lang: campaign.lang, demo: campaign.demo, sourceIssueKey: campaign.sourceIssueKey || '',
       hasReference: Boolean(await get(`reference:${campaign.id}`)),
+      doneGuard: (await get(`doneGuard:${campaign.id}`)) || null,
     },
     kpi: { ...overview.counts, ver: overview.ver, systemicHqCauses: overview.hqClusters.length },
     hqClusters: await inChunks(overview.hqClusters, async (c) => ({ ...c, taskKey: (await get(`hqtask:${campaign.id}:${c.code}`)) || '' })),
@@ -236,6 +238,7 @@ resolver.define('verifyProof', async ({ payload, context }) => {
     await set(aKey, assignment);
     await logEvent(aKey, 'verified', { by: accountId });
     await scheduleReaudit(campaign, assignment, aKey);
+    await settleDoneGuard(campaign).catch((e) => console.error('done guard settle failed', e));
   } else {
     const reason = String(note).slice(0, 500);
     assignment.status = 'rejected';
@@ -312,7 +315,7 @@ resolver.define('getRollout', async ({ context }) => {
       const o = await campaignOverview(campaign);
       linked.push({
         id: campaign.id, name: campaign.name, deadline: campaign.deadline, ver: o.ver, counts: o.counts,
-        hqClusters: o.hqClusters, canDetach: canManage && campaign.sourceIssueKey === issueKey,
+        hqClusters: o.hqClusters, doneGuard: (await get(`doneGuard:${campaign.id}`)) || null, canDetach: canManage && campaign.sourceIssueKey === issueKey,
       });
     } else if (canManage && !campaign.sourceIssueKey) {
       attachable.push({ id: campaign.id, name: campaign.name });
