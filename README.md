@@ -16,7 +16,7 @@ Atlassian Codegeist 2026 · Specialized Industries (retail and hospitality netwo
 | **For** | Chains of stores, coffee shops, restaurants, pharmacies, bank branches, service points |
 | **Works in** | Jira Cloud. Store staff need **no Jira account, no app and no training**: one link, one phone |
 | **Try it** | [Install link](#try-it-in-5-minutes) → **Load demo data** → a full rollout in under a minute |
-| **Status** | Working app on Atlassian Forge, deployed to production, 38 automated tests |
+| **Status** | Working app on Atlassian Forge, deployed to production, 40 automated tests |
 
 ![Wavefront dashboard: 5 of 12 locations made it, the next step, and the estimated cost of the delay](docs/screenshots/1-dashboard.png)
 
@@ -167,7 +167,7 @@ flowchart LR
 | Data | Forge KVS + Jira REST API v3 |
 | Scheduling | Forge scheduled trigger (daily re-audit) |
 | AI | Rovo agent with 2 actions sharing the dashboard's calculation code |
-| Tests | `node --test`, 38 tests with an in-memory fake of Forge and Jira; GitHub Actions CI |
+| Tests | `node --test`, 40 tests with an in-memory fake of Forge and Jira; GitHub Actions CI |
 
 ## Security and privacy
 
