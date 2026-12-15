@@ -70,6 +70,15 @@ resolver.define('importLocations', async ({ payload }) => {
 
 /* ---------- Campaigns ---------- */
 
+/** A calendar date that exists, such as 2026-12-01; 2026-02-30 is refused. */
+const isRealDate = (v) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v || '')) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+};
+/** Upper bound of the expected effect per day, so totals stay finite numbers. */
+const MAX_EFFECT = 1_000_000_000;
+
 resolver.define('createCampaign', async ({ payload }) => {
   const { name, deadline, upliftLow, upliftHigh, currency, lang, requirementsText, projectKey } = payload;
   const sourceIssueKey = String(payload.sourceIssueKey || '').trim().toUpperCase();
@@ -79,8 +88,10 @@ resolver.define('createCampaign', async ({ payload }) => {
   if (String(name).trim().length > LIMITS.name) throw new Error(`The campaign name is longer than ${LIMITS.name} characters.`);
   if (requirements.length > LIMITS.requirements) throw new Error(`Use at most ${LIMITS.requirements} requirements.`);
   if (requirements.some((r) => r.label.length > LIMITS.requirement)) throw new Error(`Each requirement must be at most ${LIMITS.requirement} characters.`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline || '')) throw new Error('Choose the deadline.');
-  if ([upliftLow, upliftHigh].some((v) => v && !(Number(v) >= 0 && Number(v) < Infinity))) throw new Error('The effect per day must be a number, zero or more.');
+  if (!isRealDate(deadline)) throw new Error('Choose the deadline.');
+  if ([upliftLow, upliftHigh].some((v) => v && !(Number(v) >= 0 && Number(v) <= MAX_EFFECT))) {
+    throw new Error(`The effect per day must be a number, zero or more, up to ${MAX_EFFECT.toLocaleString('en-US')}.`);
+  }
   if (Number(upliftLow) > Number(upliftHigh)) throw new Error('The low estimate is larger than the high estimate.');
   if (sourceIssueKey && !(/^[A-Z][A-Z0-9_]*-\d+$/.test(sourceIssueKey) && (await canSeeIssue(sourceIssueKey)))) {
     throw new Error(`Issue ${sourceIssueKey} was not found or you have no access to it.`);
