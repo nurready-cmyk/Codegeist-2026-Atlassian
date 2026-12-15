@@ -434,3 +434,18 @@ test('one round trip: bootstrap carries the dashboard of the asked campaign, adm
   assert.equal(seen.dashboard.campaign.id, seen.campaigns.at(-1).id, 'unknown id falls back to the newest');
   assert.equal(seen.dashboard.points[0].proofUrl, undefined);
 });
+
+test('reloading the form does not use up the right to send the proof', async () => {
+  const { token } = await campaignWithPoint();
+  const open = () => webtrigger({ method: 'GET', queryParameters: { token: [token] } });
+  for (let i = 0; i < 60; i++) assert.equal((await open()).statusCode, 200);
+  assert.equal((await open()).statusCode, 429);
+  assert.equal((await post(token)).statusCode, 200);
+});
+
+test('a negative or non-numeric effect per day is refused', async () => {
+  const base = { name: 'M', deadline: '2026-12-01', requirementsText: 'a', projectKey: 'WF' };
+  for (const bad of [{ upliftLow: '-5', upliftHigh: '2' }, { upliftLow: '1', upliftHigh: 'abc' }]) {
+    await assert.rejects(invoke('createCampaign', { ...base, ...bad }), /zero or more/);
+  }
+});

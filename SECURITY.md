@@ -15,7 +15,8 @@ is opened via a capability URL containing a random 40-character token.
 - Tokens expire after 30 days.
 - Malformed tokens (anything but 40 hex characters) are refused before any storage access,
   so random requests cannot create records.
-- Rate limit: 10 requests per 10 minutes per token (KVS sliding window).
+- Rate limit per link and 10 minutes (KVS sliding window): 60 page views and, separately,
+  10 proof submissions.
 - Every public response carries a strict Content-Security-Policy (no outside scripts,
   connections only back to the form, no framing), `X-Content-Type-Options: nosniff`,
   `Referrer-Policy: no-referrer` (the token never leaks to other sites),

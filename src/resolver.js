@@ -79,6 +79,7 @@ resolver.define('createCampaign', async ({ payload }) => {
   if (requirements.length > LIMITS.requirements) throw new Error(`Use at most ${LIMITS.requirements} requirements.`);
   if (requirements.some((r) => r.label.length > LIMITS.requirement)) throw new Error(`Each requirement must be at most ${LIMITS.requirement} characters.`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline || '')) throw new Error('Choose the deadline.');
+  if ([upliftLow, upliftHigh].some((v) => v && !(Number(v) >= 0 && Number(v) < Infinity))) throw new Error('The effect per day must be a number, zero or more.');
   if (Number(upliftLow) > Number(upliftHigh)) throw new Error('The low estimate is larger than the high estimate.');
   if (sourceIssueKey && !(/^[A-Z][A-Z0-9_]*-\d+$/.test(sourceIssueKey) && (await canSeeIssue(sourceIssueKey)))) {
     throw new Error(`Issue ${sourceIssueKey} was not found or you have no access to it.`);

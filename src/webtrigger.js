@@ -36,6 +36,8 @@ const html = (statusCode, body) => ({
 /** Links carry 40 hex characters (see issueToken); anything else is refused before it touches storage. */
 const TOKEN_FORMAT = /^[a-f0-9]{40}$/;
 const SUBMISSION_FORMAT = /^[A-Za-z0-9_-]{1,64}$/;
+const VIEWS_PER_WINDOW = 60; // per link, 10 minutes
+const POSTS_PER_WINDOW = 10;
 
 async function loadContext(token) {
   const tok = await get(`token:${token}`);
@@ -58,9 +60,13 @@ export async function handler(event) {
     const requested = LANGS.includes(asked) ? asked : '';
     if (!token) return json(400, { error: 'token required' });
     if (!TOKEN_FORMAT.test(token)) return html(403, renderProofPage({ lang: requested || 'en', error: t(requested || 'en', 'e_link') }));
-    if (!(await rateLimit(token))) return json(429, { error: t(requested || 'en', 'e_busy') });
+    // Opening the form and sending a proof have separate budgets: reloads and language
+    // switches must never stop a location from sending its photo.
+    const isPost = (event.method || 'GET').toUpperCase() === 'POST';
+    const allowed = isPost ? await rateLimit(`post:${token}`, POSTS_PER_WINDOW) : await rateLimit(token, VIEWS_PER_WINDOW);
+    if (!allowed) return json(429, { error: t(requested || 'en', 'e_busy') });
 
-    if ((event.method || 'GET').toUpperCase() === 'POST') return await submitProof(token, event, requested);
+    if (isPost) return await submitProof(token, event, requested);
 
     const ctx = await loadContext(token);
     if (ctx.error) return html(403, renderProofPage({ lang: requested || 'en', error: t(requested || 'en', ctx.error) }));
