@@ -9,7 +9,7 @@ import { campaignOverview, inChunks, visibleCampaigns } from './overview.js';
 import { scheduleReaudit, processDueReaudits, closeReaudit } from './reaudit.js';
 import { addComment, readAttachment, canSeeIssue } from './jira.js';
 import { startDemo, finishDemo, resetDemoFlow } from './demo.js';
-import { isJiraAdmin, projectAccess, requireJiraAdmin, requireProjectAdmin } from './authz.js';
+import { canManageAnyProject, isJiraAdmin, projectAccess, requireJiraAdmin, requireProjectAdmin } from './authz.js';
 import { isValidImage } from './validate.js';
 import { t } from './i18n.js';
 import { settleDoneGuard } from './doneGuard.js';
@@ -51,8 +51,12 @@ async function loadAssignmentAsAdmin(aKey) {
 resolver.define('getBootstrap', async ({ payload } = {}) => {
   const visible = await visibleCampaigns();
   const shown = visible.find((v) => v.campaign.id === payload?.campaignId) || visible.at(-1);
+  // The network's locations are shown only to people who may create a campaign (F-01).
+  const pickLocations = async () => ((await canManageAnyProject())
+    ? inChunks(await get('locations:index', []), (id) => get(`location:${id}`))
+    : []);
   const [locations, isAdmin, dashboard] = await Promise.all([
-    inChunks(await get('locations:index', []), (id) => get(`location:${id}`)),
+    pickLocations(),
     isJiraAdmin(),
     shown ? buildDashboard(shown.campaign, shown) : null,
   ]);

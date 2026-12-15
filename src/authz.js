@@ -19,6 +19,13 @@ export async function isJiraAdmin() {
   return Boolean(p.ADMINISTER?.havePermission);
 }
 
+/** May create a campaign somewhere: Jira admin, or admin of at least one project. */
+export async function canManageAnyProject() {
+  // Without a project key Jira answers "in at least one project", which is what is asked here.
+  const p = await myPermissions(route`/rest/api/3/mypermissions?permissions=ADMINISTER,ADMINISTER_PROJECTS`);
+  return Boolean(p.ADMINISTER?.havePermission || p.ADMINISTER_PROJECTS?.havePermission);
+}
+
 export async function projectAccess(projectKey) {
   // Без ключа Jira отвечает «есть хотя бы в одном проекте» — это не то, что нам нужно.
   if (!projectKey) return { canView: false, canManage: false };
