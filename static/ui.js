@@ -218,6 +218,9 @@ function render() {
   loadEvidence(waiting);
 
   const source = d.campaign.sourceIssueKey;
+  const g = d.campaign.doneGuard;
+  $('doneGuard').hidden = !g;
+  $('doneGuard').textContent = g ? fill(u('u_done_guard'), { k: g.issueKey, d: g.at.slice(0, 10), v: d.kpi.verified, n: d.kpi.total }) : '';
   $('sourceLine').hidden = !source;
   $('sourceLine').innerHTML = source ? `${u('u_shipped_in')} <button class="small" data-act="issue" data-issue="${esc(source)}">${esc(source)}</button>` : '';
 

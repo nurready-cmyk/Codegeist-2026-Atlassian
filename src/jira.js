@@ -120,3 +120,30 @@ function textToAdf(text) {
     })),
   };
 }
+
+/** Status category of an issue: 'new', 'indeterminate' or 'done' ('' if unknown). */
+export async function statusCategory(issueKey) {
+  const res = await withRetry(async () => api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}?fields=status`));
+  if (!res.ok) return '';
+  return (await res.json())?.fields?.status?.statusCategory?.key || '';
+}
+
+/** Adds or removes one label without touching the others. */
+export async function changeLabel(issueKey, label, add) {
+  const res = await withRetry(async () => api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ update: { labels: [{ [add ? 'add' : 'remove']: label }] } }),
+  }));
+  if (!res.ok) throw new Error(`changeLabel failed: ${res.status} ${await res.text()}`);
+}
+
+/** A comment written as the current user: Jira's own comment permission decides. */
+export async function addCommentAsUser(issueKey, text) {
+  const res = await withRetry(async () => api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}/comment`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ body: textToAdf(text) }),
+  }));
+  if (!res.ok) throw new Error(`Jira did not accept the comment on ${issueKey} (${res.status}). Check that you can comment on it.`);
+}

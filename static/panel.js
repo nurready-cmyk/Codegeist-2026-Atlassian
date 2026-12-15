@@ -7,6 +7,7 @@ const root = document.getElementById('root');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let lang = 'en';
 const u = (k) => UI[lang][k] ?? UI.en[k] ?? k;
+const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => values[key]);
 
 function render(d) {
   const linked = d.linked.map((c) => `
@@ -14,6 +15,7 @@ function render(d) {
       <b>${esc(c.name)}</b>
       <div><span class="big">${c.ver}%</span> ${u('u_pn_reached')} ${c.counts.verified} ${u('u_pn_of')} ${c.counts.total} ${u('u_pn_locations')}</div>
       <div class="bar"><i style="width:${c.ver}%"></i></div>
+      ${c.doneGuard ? `<div class="bad"><b>${esc(fill(u('u_done_guard'), { k: d.issueKey, d: c.doneGuard.at.slice(0, 10), v: c.counts.verified, n: c.counts.total }))}</b></div>` : ''}
       <div class="dim">${u('u_k_submitted')}: ${c.counts.submitted} · ${u('u_k_silent')}: ${c.counts.silent + c.counts.rejected} · ${esc(t(lang, 'st_reaudit_failed'))}: ${c.counts.reauditFailed}</div>
       ${c.hqClusters.map((h) => `<div class="bad">${esc(causeLabel(lang, h.code))}: ${h.count}</div>`).join('')}
       ${c.canDetach ? `<button data-detach="${esc(c.id)}">${u('u_pn_detach')}</button>` : ''}

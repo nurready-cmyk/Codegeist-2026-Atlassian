@@ -1,10 +1,12 @@
 import { campaignOverview, visibleCampaigns, inChunks } from './overview.js';
 import { get } from './store.js';
-import { causeLabel, pickLang } from './i18n.js';
+import { causeLabel, pickLang, t } from './i18n.js';
+import { addCommentAsUser } from './jira.js';
 import { isVerified } from './campaign.js';
 
 /**
- * Read-only actions of the Rovo agent. Same permissions as the dashboard.
+ * Actions of the Rovo agent: two read-only, one that posts a status comment after the user confirms.
+ * Same permissions as the dashboard.
  * Proof links, contacts and tokens are never selected here, so they cannot leak through the model.
  */
 const campaignsOfUser = async () => (await visibleCampaigns()).map((v) => v.campaign);
@@ -29,6 +31,7 @@ async function summarize(campaign, topN = 0) {
   return {
     campaignId: campaign.id, name: campaign.name, deadline: campaign.deadline, epicKey: campaign.epicKey, shippedIssueKey: campaign.sourceIssueKey || null,
     currency: campaign.currency, verifiedExecutionRate: o.ver, counts: o.counts,
+    shippedIssueDoneButNotDelivered: (await get(`doneGuard:${campaign.id}`)) || null,
     nextStep: nextStep(clusters, waitingForReview, silentLocations, o.counts),
     systemicHqFailures: clusters,
     waitingForReview,
@@ -70,4 +73,31 @@ export async function campaignDetail(payload = {}) {
     };
   }
   return summarize(campaign, 10);
+}
+
+/**
+ * The agent's one write action: post the rollout status as a comment on a Jira issue, so people
+ * who follow the release issue see it. Rovo asks the user to confirm before it runs (not GET),
+ * the comment is written as that user (Jira's comment permission decides), and only an issue
+ * tied to the campaign (the shipped issue or the campaign epic) can receive it.
+ */
+export async function postStatus(payload = {}) {
+  const found = await campaignDetail(payload);
+  if (found.error) return found;
+  const campaign = (await campaignsOfUser()).find((c) => c.id === found.campaignId);
+  const allowed = [campaign.sourceIssueKey, campaign.epicKey].filter(Boolean);
+  const target = String(payload.issueKey || allowed[0] || '').trim().toUpperCase();
+  if (!allowed.includes(target)) {
+    return { error: `Status can only be posted on this campaign's issues: ${allowed.join(', ')}.` };
+  }
+  const L = pickLang(campaign.lang);
+  const c = found.counts;
+  const lines = [
+    `${t(L, 'j_status')}: ${campaign.name}`,
+    `${c.verified} / ${c.total} (${found.verifiedExecutionRate}%) · ${t(L, 'st_submitted')}: ${c.submitted} · ${t(L, 'st_assigned')}: ${c.silent} · ${t(L, 'st_rejected')}: ${c.rejected}`,
+    ...found.systemicHqFailures.map((h) => `${h.cause}: ${h.affectedLocations}${h.hqTaskKey ? ` (${h.hqTaskKey})` : ''}`),
+    `→ ${found.nextStep}`,
+  ];
+  await addCommentAsUser(target, lines.join('\n'));
+  return { posted: true, issueKey: target, summary: lines };
 }

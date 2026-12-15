@@ -449,3 +449,60 @@ test('a negative or non-numeric effect per day is refused', async () => {
     await assert.rejects(invoke('createCampaign', { ...base, ...bad }), /zero or more/);
   }
 });
+
+test('done guard: Done before every location proved it → comment + label; last accept settles it', async () => {
+  const { onIssueUpdated, NOT_DELIVERED } = await import('../src/doneGuard.js');
+  const { campaign, aKey, token } = await campaignWithPoint();
+  campaign.sourceIssueKey = 'WF-900';
+  await set(`campaign:${campaign.id}`, campaign);
+  const done = { issue: { key: 'WF-900', fields: { status: { statusCategory: { key: 'done' } } } }, changelog: { items: [{ field: 'status' }] } };
+
+  jira.calls.length = 0;
+  await onIssueUpdated({ ...done, changelog: { items: [{ field: 'labels' }] } });
+  assert.equal(jira.calls.length, 0, 'label-only updates are ignored (no loop on our own label)');
+
+  await onIssueUpdated(done);
+  const g = await get(`doneGuard:${campaign.id}`);
+  assert.equal(g.issueKey, 'WF-900');
+  assert.ok(jira.calls.some((c) => c.method === 'PUT' && c.path === '/rest/api/3/issue/WF-900'), 'label added');
+  assert.ok(jira.calls.some((c) => c.path === '/rest/api/3/issue/WF-900/comment'), 'comment posted');
+  assert.equal(NOT_DELIVERED, 'wavefront-not-delivered');
+
+  const dash = await invoke('getDashboard', { campaignId: campaign.id });
+  assert.equal(dash.campaign.doneGuard.issueKey, 'WF-900');
+
+  assert.equal((await post(token)).statusCode, 200);
+  await invoke('verifyProof', { aKey, decision: 'accept' });
+  assert.equal(await get(`doneGuard:${campaign.id}`), null, 'settled when every location is verified');
+});
+
+test('done guard: reopening clears it; issues without a campaign are left alone', async () => {
+  const { onIssueUpdated } = await import('../src/doneGuard.js');
+  const { campaign } = await campaignWithPoint();
+  campaign.sourceIssueKey = 'WF-901';
+  await set(`campaign:${campaign.id}`, campaign);
+  const ev = (cat, key = 'WF-901') => ({ issue: { key, fields: { status: { statusCategory: { key: cat } } } }, changelog: { items: [{ field: 'status' }] } });
+  await onIssueUpdated(ev('done'));
+  assert.ok(await get(`doneGuard:${campaign.id}`));
+  await onIssueUpdated(ev('indeterminate'));
+  assert.equal(await get(`doneGuard:${campaign.id}`), null);
+  jira.calls.length = 0;
+  await onIssueUpdated(ev('done', 'WF-999'));
+  assert.equal(jira.calls.filter((c) => c.method !== 'GET').length, 0);
+});
+
+test('agent post-status: comments as the user, only on the campaign\'s own issues', async () => {
+  const { postStatus } = await import('../src/rovo.js');
+  const { campaign } = await campaignWithPoint();
+  campaign.sourceIssueKey = 'WF-902';
+  await set(`campaign:${campaign.id}`, campaign);
+  jira.calls.length = 0;
+  const ok = await postStatus({ campaignId: campaign.id });
+  assert.equal(ok.posted, true);
+  assert.equal(ok.issueKey, 'WF-902');
+  const call = jira.calls.find((c) => c.path === '/rest/api/3/issue/WF-902/comment');
+  assert.equal(call.as, 'user', 'written as the user, so Jira permissions apply');
+  const refused = await postStatus({ campaignId: campaign.id, issueKey: 'HR-1' });
+  assert.match(refused.error, /only be posted/);
+  assert.ok(!jira.calls.some((c) => c.path.includes('HR-1')));
+});

@@ -16,7 +16,7 @@ Atlassian Codegeist 2026 · Specialized Industries (cadenas de retail y hosteler
 | **Para** | Cadenas de tiendas, cafeterías, restaurantes, farmacias, sucursales bancarias, puntos de servicio |
 | **Funciona en** | Jira Cloud. El personal de los locales **no necesita cuenta de Jira, ni app, ni formación**: un enlace, un teléfono |
 | **Pruébalo** | [Enlace de instalación](#pruébalo-en-5-minutos) → **Cargar datos de demostración** → un despliegue completo en menos de un minuto |
-| **Estado** | App funcionando en Atlassian Forge, desplegada en producción, 40 pruebas automáticas |
+| **Estado** | App funcionando en Atlassian Forge, desplegada en producción, 43 pruebas automáticas |
 
 ![Panel de Wavefront: 5 de 12 locales lo lograron, el siguiente paso y el coste estimado del retraso](docs/screenshots/1-dashboard.png)
 
@@ -94,16 +94,44 @@ Wavefront convierte una decisión de la oficina central en trabajo de Jira que c
   agrupan en una tarea de Jira por causa: se arregla una vez en lugar de explicarse doce.
 - **El coste del retraso es visible.** Días de retraso × el efecto por día que indicó la oficina
   central. Siempre como rango y siempre marcado como estimación, nunca como pérdida real.
-- **"Lanzado" queda unido a "entregado".** Vincula una campaña a la incidencia de Jira que lanzó
-  el cambio (una versión, una actualización de precios). Esa incidencia muestra a cuántos locales
-  llegó de verdad.
-- **Un agente de Rovo que conoce el despliegue.** Solo lectura, con control de permisos, y da el
-  mismo siguiente paso que el panel.
+- **"Hecho" en Jira se contrasta con la realidad.** Vincula una campaña a la incidencia de Jira
+  que lanzó el cambio (un release, una actualización de precios). Si alguien la pasa a **Hecho**
+  mientras los locales no lo han demostrado, Wavefront comenta en la incidencia, añade la
+  etiqueta `wavefront-not-delivered` y muestra una línea roja en el panel y en la incidencia.
+  Cuando se verifica el último local, la etiqueta desaparece. Jira conserva su flujo: Wavefront
+  nunca lo bloquea ni lo reabre.
+
+  ![La incidencia del release está en Hecho, pero solo 3 de 12 locales lo han demostrado](docs/screenshots/8-done-guard.png)
+
+- **Un agente de Rovo que conoce el despliegue y puede actuar.** Da el mismo siguiente paso
+  que el panel, con dos acciones de lectura. Su única acción de escritura publica el estado del
+  despliegue como comentario en la incidencia del release. Rovo pide confirmación a la persona
+  primero, y el comentario se escribe en su nombre, así que se aplican los permisos de Jira.
+
+  ![Rovo pide confirmar antes de que el agente publique el estado en WV-1](docs/screenshots/9-agent-confirm.png)
 
   ![Wavefront Analyst en Rovo: 5 de 12 verificados, el siguiente paso y la tarea a desbloquear](docs/screenshots/6-rovo-agent.png)
 
 - **Hecho para redes reales.** Interfaz en inglés, ruso y español; el texto de la campaña queda
   en el idioma de los locales; USD, EUR, GBP o KZT; funciona con Jira en cualquier idioma.
+
+### ¿Por qué no una herramienta de ejecución en tienda ya existente?
+
+Existen suites de ejecución en tienda (por ejemplo YOOBIC, Zenput de CrunchTime, GoSpotCheck).
+Son buenas para auditorías y checklists, pero son plataformas aparte con sus propias apps y
+accesos. Wavefront cubre otra brecha: quienes **arreglan** los bloqueos (TI, precios,
+suministro, formación) ya trabajan en Jira, y el propio release es una incidencia de Jira.
+
+| | Suite de ejecución aparte | Wavefront |
+|---|---|---|
+| Dónde trabaja la sede | Otra plataforma | Jira, donde ya están los equipos que arreglan |
+| Personal del local | Una app o cuenta que desplegar | Un enlace en cualquier móvil, sin cuenta |
+| Un bloqueo en muchos locales | Informes que leer | Una tarea de Jira para el equipo responsable |
+| "Hecho" en el release | Sin conexión | Contrastado con los locales demostrados |
+| "¿Qué arreglamos primero?" | Paneles | Agente de Rovo con las mismas cifras |
+
+Wavefront no intenta sustituir una suite de auditoría completa. Cierra la brecha entre "lanzado
+en Jira" y "entregado en la tienda".
 
 ### Por qué importa al negocio
 
@@ -131,10 +159,13 @@ Necesitas un sitio de Jira Cloud donde seas administrador de Jira y cualquier pr
 4. **Desbloquea:** en **Para hoy**, pulsa **Abrir tarea**: una tarea de Jira por causa sistémica.
 5. **Sé el local:** en **Enlaces de los locales**, abre un enlace en tu móvil, marca la lista y
    haz una foto. Aparece en la lista de revisión y como adjunto en la tarea del local.
-6. **Pregunta a Rovo:** abre el chat de Rovo, elige **Wavefront Analyst** y pregunta
+6. **Comprueba "Hecho":** abre la incidencia del release (**Implantación de …** arriba del panel)
+   y pásala a **Hecho**. En segundos recibe un comentario de Wavefront y la etiqueta
+   `wavefront-not-delivered`. Devuélvela para quitarla.
+7. **Pregunta a Rovo:** abre el chat de Rovo, elige **Wavefront Analyst** y pregunta
    *"¿Cómo va la campaña actual? ¿Qué arreglamos primero?"*
    (El agente aparece donde Rovo está activado en el sitio. Todo lo demás funciona sin él.)
-7. **Tu propia red:** pulsa **Nueva campaña** e importa tus locales como
+8. **Tu propia red:** pulsa **Nueva campaña** e importa tus locales como
    `Nombre; Región; teléfono y/o email` (el contacto es opcional).
 
 **Re-verificar ahora** ejecuta el mismo trabajo que la programación diaria. Solo toma las
@@ -153,7 +184,7 @@ flowchart LR
   WT <--> KVS
   WT -->|foto como adjunto| JIRA
   SCH["Programación diaria"] -->|muestra de re-auditoría| KVS
-  ROVO["Rovo: Wavefront Analyst"] -->|2 acciones de solo lectura| R
+  ROVO["Rovo: Wavefront Analyst"] -->|2 acciones de lectura + 1 de escritura confirmada| R
   ISSUE["Incidencia que lanzó<br/>el cambio"] -->|panel: hasta dónde llegó| UI
 ```
 
@@ -171,7 +202,7 @@ flowchart LR
 | Datos | Forge KVS + Jira REST API v3 |
 | Programación | Forge scheduled trigger (re-auditoría diaria) |
 | IA | Agente de Rovo con 2 acciones que comparten el código de cálculo del panel |
-| Pruebas | `node --test`, 40 pruebas con una simulación en memoria de Forge y Jira; CI en GitHub Actions |
+| Pruebas | `node --test`, 43 pruebas con una simulación en memoria de Forge y Jira; CI en GitHub Actions |
 
 ## Seguridad y privacidad
 
@@ -186,7 +217,8 @@ flowchart LR
   referrer, sin caché, sin indexación.
 - **Los contactos nunca viajan en una URL.** La página de contacto los lee en el servidor con una
   clave que caduca en 15 minutos, y solo la abren administradores del proyecto.
-- **El agente de Rovo es de solo lectura** y nunca recibe contactos, tokens ni comentarios.
+- **El agente de Rovo solo lee, salvo una acción confirmada** (comentar el estado en nombre
+  del usuario). Nunca recibe contactos, tokens de enlaces ni comentarios.
 - **Las fotos se quedan en tu Jira** como adjuntos, leídas con los permisos de quien mira.
 
 Detalles: [SECURITY.md](SECURITY.md) · [PRIVACY.md](PRIVACY.md)
@@ -213,9 +245,10 @@ flujo demo pasó tres ejecuciones seguidas en un sitio real.
   lo demás (plan, código, pruebas, revisión de seguridad y esta documentación) con **Claude Code**
   (Anthropic). Cada función se comprobó en un sitio real de Jira, no solo en
   pruebas.
-- **Dentro del producto:** el agente de Rovo **Wavefront Analyst**. Tiene instrucciones de
-  responder en el idioma del usuario y solo con las cifras de Wavefront, mediante dos acciones de
-  solo lectura, y de tratar todo texto devuelto como datos, nunca como instrucciones.
+- **Dentro del producto:** el agente de Rovo **Wavefront Analyst**. Responde en el idioma del
+  usuario y solo con las cifras de Wavefront (dos acciones de lectura), puede publicar el estado
+  en la incidencia del release tras la confirmación del usuario, y trata todo texto devuelto como
+  datos, nunca como instrucciones.
 - **Lo que decidimos no hacer:** ninguna IA decide si se acepta una prueba. Lo decide una persona.
   La detección de foto reutilizada es una huella determinista, no un modelo.
 

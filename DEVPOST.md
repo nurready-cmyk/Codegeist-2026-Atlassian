@@ -59,7 +59,12 @@ Wavefront turns a head-office decision into Jira work that every location must *
   reused photo is flagged.
 - **Shipped vs delivered.** A panel on the Jira issue that shipped the change shows how many
   locations it really reached.
-- **Wavefront Analyst (Rovo).** Ask how the rollout is going and what to fix first.
+- **"Done" is checked against reality.** Move that issue to Done before the locations have
+  proven it, and Wavefront comments on it, labels it `wavefront-not-delivered` and shows a red
+  line on the dashboard. The label goes away when the last location is verified. Jira's workflow
+  is never blocked or reopened.
+- **Wavefront Analyst (Rovo).** Ask how the rollout is going and what to fix first. Ask it to
+  post the status, and after you confirm it comments on the release issue as you.
 - English, Russian and Spanish interface; USD, EUR, GBP or KZT.
 
 ## How we built it
@@ -74,7 +79,7 @@ Wavefront turns a head-office decision into Jira work that every location must *
   agent and the page always give the same next step.
 - Jira REST API v3: writes as the app with three scopes (`read:jira-work`, `write:jira-work`,
   `storage:app`); permission checks and photo reads as the user, failing closed.
-- 40 automated tests with an in-memory fake of Forge and Jira, run in GitHub Actions.
+- 43 automated tests with an in-memory fake of Forge and Jira, run in GitHub Actions.
 - Designed by a solo developer with AI coding assistants: the first scaffold with **Kiro**, everything
   after it with **Claude Code**. Checked on a real Jira site at every step.
 
@@ -93,6 +98,8 @@ Wavefront turns a head-office decision into Jira work that every location must *
 
 ## Accomplishments that we're proud of
 
+- "Done" in Jira now means something on the shop floor: a release closed too early is flagged
+  on the issue itself, automatically.
 - Store staff need nothing: no account, no app, no training. One link, one phone.
 - One systemic cause becomes one task. That is the moment head office stops chasing and starts
   fixing.
@@ -115,25 +122,30 @@ back-office software: one link, one screen, one photo. Every extra field costs a
 
 ## Best Agents write-up (Rovo)
 
-**Wavefront Analyst** is a `rovo:agent` with two Forge `action` modules:
+**Wavefront Analyst** is a `rovo:agent` with three Forge `action` modules, reusable by other
+agents as tools:
 
-| Action | What it returns |
-|---|---|
-| List rollout campaigns with status | every campaign the user can see, with the verified execution rate and counts |
-| Get campaign execution details | one campaign (by name, id, or the key of the Jira issue that shipped the change): next step, systemic HQ failures with their Jira task keys, proofs waiting for review, silent locations, a fix-first queue by estimated exposure, re-audit sample results |
+| Action | Verb | What it does |
+|---|---|---|
+| List rollout campaigns with status | GET | every campaign the user can see, with the verified execution rate and counts |
+| Get campaign execution details | GET | one campaign (by name, id, or the key of the Jira issue that shipped the change): next step, systemic HQ failures with their Jira task keys, proofs waiting for review, silent locations, a fix-first queue by estimated exposure, re-audit sample results, and whether the release issue is Done but not delivered |
+| Post rollout status to Jira | CREATE | posts that status as a comment on the campaign's release issue or epic; Rovo shows a confirmation card first, and the comment is written as the user |
 
 - **Same answer as the dashboard.** The actions call the same calculation code as the page, so the
   agent's "next step" is the dashboard's next step.
-- **Safe by design.** Read-only `GET` actions; permissions checked against Jira for the asking
-  user; it never receives contacts, link tokens or comments; returned text is treated as data,
-  never as instructions. Accepting or rejecting proof is always done by a person.
+- **Safe by design.** Two read actions and one write action that Rovo confirms with the user
+  first; the comment is written as that user, so Jira decides who may comment; it can only post
+  on the campaign's own issues; permissions are checked against Jira for the asking user; it
+  never receives contacts, link tokens or comments; returned text is treated as data, never as
+  instructions. Accepting or rejecting proof is always done by a person.
 - **Useful questions:** "How is the current rollout going?", "Did WD-1 reach the stores?",
-  "What should we fix first?", "Any systemic HQ failures right now?"
+  "What should we fix first?", "Any systemic HQ failures right now?",
+  "Post the rollout status on the release issue."
 
 ## How it meets the technology requirement
 
 A Forge app (manifest with `jira:globalPage`, `jira:issueContext`, `webtrigger`,
-`scheduledTrigger`, `rovo:agent`, `action`, `function` modules) that integrates with **Jira**
+`scheduledTrigger`, `trigger` (issue updates), `rovo:agent`, `action`, `function` modules) that integrates with **Jira**
 (issues, epics, comments, attachments, issue links, permissions via REST API v3) and **Rovo**
 (agent and actions). No external hosts are declared; all data stays on the Atlassian platform.
 
@@ -156,9 +168,12 @@ Kanban or Scrum project works; the app finds issue types by level, so a site in 
 6. **Waiting for the location → Remind:** the contact page with call, SMS, WhatsApp and email.
 7. Open the demo release issue (**Rollout of …** at the top of the dashboard) and its
    **Wavefront rollout** panel.
-8. **Rovo:** open Rovo chat, choose **Wavefront Analyst**, ask "How is the current rollout going?
+8. **Done check:** open the release issue (**Rollout of …**) and move it to **Done**. Within
+   seconds it gets a Wavefront comment and the `wavefront-not-delivered` label, and the dashboard
+   shows a red line. Move it back to clear it.
+9. **Rovo:** open Rovo chat, choose **Wavefront Analyst**, ask "How is the current rollout going?
    What should we fix first?" The agent appears where Rovo is enabled on the site; everything else works without it.
-9. **New campaign** runs the same flow on your own locations (`Name; Region; phone and/or email`).
+10. **New campaign** runs the same flow on your own locations (`Name; Region; phone and/or email`).
 
 **Run re-audit now** runs the daily job immediately; it only picks re-audits already due
 (7 days after acceptance), so on a fresh install it usually reports 0.
