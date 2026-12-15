@@ -5,7 +5,7 @@
 > - [x] Screenshots in `docs/screenshots/`
 > - [ ] Demo video: public on YouTube, under 5 minutes, link added below and in the README
 > - [x] "Inspiration" chosen by the author (a "picture this" scenario, not a claimed personal story)
-> - [ ] Repository made public (the support link and README must open for judges)
+> - [x] Repository made public (the support link and README must open for judges)
 > - [x] Installation from the link tested on a second Jira site (Dec 15: install, demo load, accept; Rovo not available on that site)
 
 **Project name:** Wavefront
@@ -79,7 +79,7 @@ Wavefront turns a head-office decision into Jira work that every location must *
   agent and the page always give the same next step.
 - Jira REST API v3: writes as the app with three scopes (`read:jira-work`, `write:jira-work`,
   `storage:app`); permission checks and photo reads as the user, failing closed.
-- 49 automated tests with an in-memory fake of Forge and Jira, run in GitHub Actions.
+- 50 automated tests with an in-memory fake of Forge and Jira, run in GitHub Actions.
 - Designed by a solo developer with AI coding assistants: the first scaffold with **Kiro**, everything
   after it with **Claude Code**. Checked on a real Jira site at every step.
 
