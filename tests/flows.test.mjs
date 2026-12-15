@@ -506,3 +506,71 @@ test('agent post-status: comments as the user, only on the campaign\'s own issue
   assert.match(refused.error, /only be posted/);
   assert.ok(!jira.calls.some((c) => c.path.includes('HR-1')));
 });
+
+const postBody = (token, body) => webtrigger({ method: 'POST', queryParameters: { token: [token] }, body: JSON.stringify(body) });
+
+test('A-1: malformed proof fields get a clear 400, never a 500', async () => {
+  const { token } = await campaignWithPoint();
+  for (const body of [
+    { submissionId: 'm1', results: null, photoBase64: JPEG },
+    { submissionId: 'm2', photoBase64: 12345 },
+    { submissionId: 'm3', photoBase64: JPEG, comment: { a: 1 } },
+    { submissionId: 'm4', photoBase64: JPEG, causeCode: 7 },
+    null,
+  ]) {
+    assert.equal((await postBody(token, body)).statusCode, 400, JSON.stringify(body));
+  }
+});
+
+test('A-2: if the photo could not be saved, the same submission can be sent again', async () => {
+  const { aKey, token } = await campaignWithPoint();
+  const orig = globalThis.__forge_fetch__;
+  globalThis.__forge_fetch__ = async (i, path, init) => (path.endsWith('/attachments') ? new Response('{}', { status: 500 }) : orig(i, path, init));
+  try {
+    assert.equal((await postBody(token, { submissionId: 'retry-1', photoBase64: JPEG })).statusCode, 502);
+  } finally {
+    globalThis.__forge_fetch__ = orig;
+  }
+  const again = await postBody(token, { submissionId: 'retry-1', photoBase64: JPEG });
+  assert.equal(JSON.parse(again.body).duplicate, undefined);
+  assert.equal((await get(aKey)).status, 'submitted');
+});
+
+test('A-3: a submission id used by one location does not swallow another location\'s proof', async () => {
+  const a = await campaignWithPoint();
+  const b = await campaignWithPoint();
+  assert.equal((await postBody(a.token, { submissionId: 'shared-1', photoBase64: JPEG })).statusCode, 200);
+  const res = await postBody(b.token, { submissionId: 'shared-1', photoBase64: JPEG });
+  assert.equal(JSON.parse(res.body).duplicate, undefined);
+  assert.equal((await get(b.aKey)).status, 'submitted');
+  const replay = await postBody(a.token, { submissionId: 'shared-1', photoBase64: JPEG });
+  assert.equal(JSON.parse(replay.body).duplicate, true, 'a real retry of the same location is still idempotent');
+});
+
+test('A-5: the share never reads 100% until every location is verified', async () => {
+  const { verifiedShare } = await import('../src/overview.js');
+  assert.equal(verifiedShare(199, 200), 99);
+  assert.equal(verifiedShare(200, 200), 100);
+  assert.equal(verifiedShare(1, 3), 33);
+  assert.equal(verifiedShare(2, 3), 67);
+  assert.equal(verifiedShare(0, 0), 0);
+});
+
+test('A-7: impossible deadlines and endless effects are refused', async () => {
+  const base = { name: 'X', upliftLow: 1, upliftHigh: 2, requirementsText: 'a', projectKey: 'WF' };
+  await assert.rejects(invoke('createCampaign', { ...base, deadline: '2026-13-45' }), /deadline/);
+  await assert.rejects(invoke('createCampaign', { ...base, deadline: '2026-02-30' }), /deadline/);
+  await assert.rejects(invoke('createCampaign', { ...base, deadline: '2026-12-01', upliftHigh: 1e308 }), /effect per day/);
+});
+
+test('A-8: moving the issue from one Done status to another does not repeat the comment', async () => {
+  const { onIssueUpdated } = await import('../src/doneGuard.js');
+  const { campaign } = await campaignWithPoint();
+  campaign.sourceIssueKey = 'WF-902';
+  await set(`campaign:${campaign.id}`, campaign);
+  const done = { issue: { key: 'WF-902', fields: { status: { statusCategory: { key: 'done' } } } }, changelog: { items: [{ field: 'status' }] } };
+  jira.calls.length = 0;
+  await onIssueUpdated(done);
+  await onIssueUpdated(done);
+  assert.equal(jira.calls.filter((c) => c.method === 'POST' && c.path === '/rest/api/3/issue/WF-902/comment').length, 1);
+});
