@@ -99,7 +99,7 @@ not just acknowledge.
   and shows a red line on the dashboard and on the issue panel. When the last location is
   verified, the label goes away. Jira keeps its workflow: Wavefront never blocks or reopens it.
 
-  ![The release issue is Done in Jira, but only 3 of 12 locations have proven it](docs/screenshots/8-done-guard.png)
+  ![The release issue is Done in Jira, but only 4 of 12 locations have proven it](docs/screenshots/8-done-guard.png)
 
 - **A Rovo agent that knows the rollout, and can act.** It gives the same next step as the
   dashboard, from two read actions. Its one write action posts the rollout status as a comment
