@@ -1,5 +1,5 @@
-/** Shared EN/RU dictionary: used by the backend (Jira texts, proof page) and the dashboard bundle. */
-export const LANGS = ['en', 'ru'];
+/** Shared EN/RU/ES dictionary: used by the backend (Jira texts, proof page) and the dashboard bundle. */
+export const LANGS = ['en', 'ru', 'es'];
 export const CURRENCIES = ['USD', 'EUR', 'GBP', 'KZT'];
 export const pickLang = (lang) => (LANGS.includes(lang) ? lang : 'en');
 
@@ -16,9 +16,9 @@ const en = {
   st_assigned: 'No proof yet', st_submitted: 'Waiting for review', st_verified: 'Verified',
   st_rejected: 'Rejected', st_reaudit_pending: 'Re-audit open', st_reaudit_passed: 'Passed re-audit', st_reaudit_failed: 'Failed re-audit',
   // proof page
-  p_sent_back: 'The head office sent this back. Please redo and send again.', m_remind: 'Reminder: we are still waiting for your proof', p_title: 'Proof of execution', p_location: 'Location', p_due: 'Due', p_done: 'What is done at your location:',
+  p_reference: 'It should look like this:', p_sent_back: 'The head office sent this back. Please redo and send again.', m_remind: 'Reminder: we are still waiting for your proof', p_title: 'Proof of execution', p_location: 'Location', p_due: 'Due', p_done: 'What is done at your location:',
   p_no_reqs: 'No requirements listed', p_why: 'If something is NOT done, why:', p_all_done: 'Everything is done',
-  p_comment: 'Comment (optional)', p_photo: 'Photo proof:', p_photo_hint: 'The photo is compressed on your phone and attached to the head office task.',
+  p_comment: 'Comment (optional)', p_photo: 'Photo proof', p_take: 'Take a photo', c_title: 'Contact the location', c_call: 'Call', c_sms: 'SMS', c_email: 'Email', c_hint: 'Choose how to reach the location. The message with the form link is ready.', c_none: 'No phone or email on file for this location. Copy the message and send it any way you like.', c_message: 'Message for the location:', c_copy: 'Copy message', c_copied: 'Copied', c_expired: 'This contact page has expired. Open it again from the Wavefront dashboard.', p_photo_hint: 'Only a fresh photo from the camera counts as proof. It is compressed on your phone and attached to the head office task.',
   p_send: 'Send proof', p_sending: 'Sending…', p_note: 'By pressing Send you confirm the information is accurate.',
   p_add_photo: 'Please add a photo', p_pick_cause: 'Some items are not ticked. Please choose the reason.',
   p_ok: 'Received. The head office will see your proof. Thank you!', p_already: 'Proof has already been sent and is being reviewed. If this is a mistake, contact the head office.',
@@ -46,9 +46,9 @@ const ru = {
   cause_other: 'Другое (комментарий)',
   st_assigned: 'Нет доказательства', st_submitted: 'Ждёт проверки', st_verified: 'Подтверждено',
   st_rejected: 'Отклонено', st_reaudit_pending: 'Идёт ре-аудит', st_reaudit_passed: 'Ре-аудит пройден', st_reaudit_failed: 'Ре-аудит провален',
-  p_sent_back: 'Офис вернул подтверждение. Исправьте и отправьте заново.', m_remind: 'Напоминание: ждём ваше подтверждение', p_title: 'Подтверждение внедрения', p_location: 'Точка', p_due: 'Внедрить до', p_done: 'Что внедрено на вашей точке:',
+  p_reference: 'Должно выглядеть так:', p_sent_back: 'Офис вернул подтверждение. Исправьте и отправьте заново.', m_remind: 'Напоминание: ждём ваше подтверждение', p_title: 'Подтверждение внедрения', p_location: 'Точка', p_due: 'Внедрить до', p_done: 'Что внедрено на вашей точке:',
   p_no_reqs: 'Требования не заданы', p_why: 'Если что-то НЕ внедрено — причина:', p_all_done: 'Всё внедрено',
-  p_comment: 'Комментарий (необязательно)', p_photo: 'Фото-доказательство:', p_photo_hint: 'Фото сжимается на устройстве и прикрепляется к задаче офиса.',
+  p_comment: 'Комментарий (необязательно)', p_photo: 'Фото-доказательство', p_take: 'Сделать фото', c_title: 'Связаться с точкой', c_call: 'Позвонить', c_sms: 'SMS', c_email: 'Email', c_hint: 'Выберите, как связаться с точкой. Сообщение со ссылкой на форму уже готово.', c_none: 'У точки не указан телефон или email. Скопируйте сообщение и отправьте любым способом.', c_message: 'Сообщение для точки:', c_copy: 'Скопировать сообщение', c_copied: 'Скопировано', c_expired: 'Срок этой страницы истёк. Откройте её снова из Wavefront.', p_photo_hint: 'Доказательство — только свежее фото с камеры. Оно сжимается на телефоне и прикрепляется к задаче офиса.',
   p_send: 'Отправить подтверждение', p_sending: 'Отправка…', p_note: 'Нажимая «Отправить», вы подтверждаете достоверность данных.',
   p_add_photo: 'Добавьте фото', p_pick_cause: 'Не все пункты отмечены. Выберите причину.',
   p_ok: 'Принято. Офис увидит ваше подтверждение. Спасибо!', p_already: 'Подтверждение уже отправлено и находится на проверке. Если это ошибка — свяжитесь с офисом.',
@@ -65,12 +65,80 @@ const ru = {
   j_source: 'Исходная задача', j_ra_failed: 'Ре-аудит НЕ пройден', j_ra_default: 'результат не сохранился', j_ra_next: 'Повторите внедрение и отправьте новое подтверждение по той же ссылке.',
 };
 
-export const DICT = { en, ru };
+const es = {
+  cause_pos_not_updated: "Sede: no llegó la actualización del TPV / caja",
+  cause_no_materials: "Sede: no llegaron materiales o stock",
+  cause_staff_not_trained: "Sede: personal sin formación",
+  cause_price_not_loaded: "Sede: precios no cargados",
+  cause_store_overload: "Local: sin capacidad (personal sobrecargado)",
+  cause_store_forgot: "Local: no hecho, sin motivo",
+  cause_other: "Otro (ver comentario)",
+  st_assigned: "Sin prueba aún",
+  st_submitted: "Pendiente de revisión",
+  st_verified: "Verificado",
+  st_rejected: "Rechazado",
+  st_reaudit_pending: "Re-verificación abierta",
+  st_reaudit_passed: "Re-verificación superada",
+  st_reaudit_failed: "Re-verificación fallida",
+  p_reference: "Debe verse así:",
+  p_sent_back: "La sede lo devolvió. Corríjalo y envíelo de nuevo.",
+  m_remind: "Recordatorio: seguimos esperando su prueba",
+  p_title: "Prueba de implantación",
+  p_location: "Local",
+  p_due: "Fecha límite",
+  p_done: "Qué está hecho en su local:",
+  p_no_reqs: "No hay requisitos",
+  p_why: "Si algo NO está hecho, ¿por qué?",
+  p_all_done: "Todo está hecho",
+  p_comment: "Comentario (opcional)",
+  p_photo: "Foto de prueba", p_take: "Hacer una foto", c_title: "Contactar con el local", c_call: "Llamar", c_sms: "SMS", c_email: "Email", c_hint: "Elija cómo contactar con el local. El mensaje con el enlace al formulario está listo.", c_none: "El local no tiene teléfono ni email. Copie el mensaje y envíelo como prefiera.", c_message: "Mensaje para el local:", c_copy: "Copiar mensaje", c_copied: "Copiado", c_expired: "Esta página ha caducado. Ábrala de nuevo desde Wavefront.",
+  p_photo_hint: "Solo cuenta como prueba una foto nueva de la cámara. Se comprime en su teléfono y se adjunta a la tarea de la sede.",
+  p_send: "Enviar prueba",
+  p_sending: "Enviando…",
+  p_note: "Al pulsar Enviar confirma que la información es correcta.",
+  p_add_photo: "Añada una foto",
+  p_pick_cause: "Hay puntos sin marcar. Elija el motivo.",
+  p_ok: "Recibido. La sede verá su prueba. ¡Gracias!",
+  p_already: "La prueba ya se envió y está en revisión. Si es un error, contacte con la sede.",
+  p_error: "Error",
+  p_retry: "Puede intentarlo de nuevo sin riesgo.",
+  e_link: "Este enlace no es válido o fue revocado. Pida uno nuevo a la sede.",
+  e_expired: "Este enlace ha caducado. Pida uno nuevo a la sede.",
+  e_missing: "Asignación no encontrada.",
+  e_busy: "Demasiadas solicitudes. Espere unos minutos.",
+  e_already: "La prueba ya se envió y está en revisión.",
+  e_photo: "Se necesita una foto (unos 200 KB tras comprimirla).",
+  e_not_image: "El archivo no es una imagen JPEG o PNG.",
+  e_save: "No se pudo guardar la foto. Inténtelo de nuevo.",
+  j_campaign: "Campaña de Wavefront",
+  j_deadline: "Fecha límite",
+  j_effect: "Efecto esperado por día y local",
+  j_reqs: "Requisitos",
+  j_location: "Local",
+  j_do_by: "Completar antes de",
+  j_proof_via: "Prueba: enlace personal de Wavefront",
+  j_hq_title: "Bloqueo de la sede",
+  j_campaign_word: "campaña",
+  j_hq_body: "Causa sistémica indicada por los locales.",
+  j_reminder: "Recordatorio de Wavefront: la prueba se envió con el motivo",
+  j_action: "El responsable del local debe actuar.",
+  j_rejected: "Prueba rechazada por el revisor",
+  j_resend: "Envíela de nuevo con el mismo enlace.",
+  j_no_comment: "sin comentario",
+  j_reaudit: "Re-verificación",
+  j_reaudit_body: "Re-verificación al azar de una implantación verificada. Compruebe que el resultado en el local sigue coincidiendo con la prueba.",
+  j_source: "Tarea original",
+  j_ra_failed: "Re-verificación FALLIDA",
+  j_ra_default: "el resultado no se mantuvo",
+  j_ra_next: "Repita el cambio y envíe una nueva prueba con el mismo enlace.",
+};
+
+export const DICT = { en, ru, es };
 export const t = (lang, key) => DICT[pickLang(lang)][key] ?? en[key] ?? key;
 export const causeLabel = (lang, code) => (code ? t(lang, `cause_${code}`) : null);
 
 export function money(amount, currency = 'USD', lang = 'en') {
-  return new Intl.NumberFormat(pickLang(lang) === 'ru' ? 'ru-RU' : 'en-US', {
+  return new Intl.NumberFormat({ en: 'en-US', ru: 'ru-RU', es: 'es-ES' }[pickLang(lang)], {
     style: 'currency', currency: CURRENCIES.includes(currency) ? currency : 'USD', maximumFractionDigits: 0,
   }).format(Math.round(amount || 0));
 }

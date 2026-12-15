@@ -1,7 +1,8 @@
 /** Dashboard source. `npm run build` bundles it into static/app/main.js. */
-import { invoke, router } from '@forge/bridge';
+import { invoke, router, view } from '@forge/bridge';
 import { t, causeLabel, money, CURRENCIES, pickLang } from '../src/i18n.js';
 import { UI } from './strings.js';
+import { waveLayout, REACH_RADIUS, WAVE_SIZE } from './wave.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,18 +10,42 @@ const LANG_KEY = 'wavefront.lang';
 const readLang = () => { try { return localStorage.getItem(LANG_KEY); } catch { return null; } };
 let lang = pickLang(readLang());
 const u = (k) => UI[lang][k] ?? UI.en[k] ?? k;
+/** Fills {name} slots of a string: fill('{a} of {b}', { a: 1, b: 2 }). */
+const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => values[key]);
 
 let boot = null;
 let dash = null;
 let pending = null; // { campaignId, ids } of a campaign whose locations are not all added yet
+let reference = ''; // data URI of the campaign's reference photo
 
+let activeButton = null; // the button whose action is running; its status is shown next to it
+
+/** Shows a status at the top and next to the pressed button: the top may be scrolled out of view. */
 const say = (text, isError = false) => {
-  $('msg').textContent = text;
-  $('msg').className = isError ? 'error' : '';
-  $('msg').hidden = !text;
+  for (const el of [$('msg'), nearButton()]) {
+    if (!el) continue;
+    el.textContent = text;
+    el.classList.toggle('error', isError);
+    el.hidden = !text;
+  }
 };
+function nearButton() {
+  if (!activeButton?.isConnected) return null;
+  // In a table cell the status goes under the row's buttons, so they do not jump.
+  const cell = activeButton.closest('td');
+  let el = cell ? cell.querySelector(':scope > .near') : activeButton.nextElementSibling;
+  if (!el?.classList.contains('near')) {
+    el = document.createElement('div');
+    el.className = 'near';
+    el.setAttribute('role', 'status');
+    if (cell) cell.append(el); else activeButton.after(el);
+  }
+  return el;
+}
 /** One action at a time per button; errors are shown on the page (alert() is blocked in the Forge sandbox). */
 async function act(button, fn) {
+  document.querySelectorAll('.near').forEach((el) => el.remove());
+  activeButton = button;
   if (button) button.disabled = true;
   say('');
   try { await fn(); } catch (e) { say(`${u('u_error')}: ${e.message}`, true); } finally { if (button) button.disabled = false; }
@@ -33,9 +58,9 @@ function applyStrings() {
 }
 
 async function load(selectId) {
-  boot = await invoke('getBootstrap');
   const sel = $('campaignSelect');
   const current = selectId || sel.value;
+  boot = await invoke('getBootstrap', { campaignId: current });
   sel.innerHTML = boot.campaigns.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   if (boot.campaigns.some((c) => c.id === current)) sel.value = current;
   else if (boot.campaigns.length) sel.value = boot.campaigns.at(-1).id;
@@ -44,7 +69,8 @@ async function load(selectId) {
   $('dash').hidden = !boot.campaigns.length;
   for (const id of ['btnReaudit', 'importBtn', 'demoBtn', 'resetDemoBtn']) $(id).disabled = !boot.isAdmin;
   renderPicks();
-  if (boot.campaigns.length) await loadDash();
+  if (boot.dashboard?.campaign.id === sel.value) show(boot.dashboard);
+  else if (boot.campaigns.length) await loadDash();
 }
 
 function renderPicks() {
@@ -53,34 +79,133 @@ function renderPicks() {
 }
 
 async function loadDash() {
-  dash = await invoke('getDashboard', { campaignId: $('campaignSelect').value });
+  show(await invoke('getDashboard', { campaignId: $('campaignSelect').value }));
+}
+
+/** The dashboard draws at once; the reference picture arrives next to the proof photos. */
+function show(data) {
+  dash = data;
+  reference = '';
   render();
+  if (dash.campaign.hasReference) loadReference(dash.campaign.id);
+}
+
+async function loadReference(campaignId) {
+  try {
+    const { photo } = await invoke('getReference', { campaignId });
+    if (dash.campaign.id !== campaignId) return;
+    reference = photo;
+    renderReference();
+  } catch { /* the reference is a hint; the dashboard works without it */ }
+}
+
+const WAVE_KINDS = ['done', 'recheck', 'review', 'blocked', 'silent'];
+const shortDate = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString(lang, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const meter = (label, n, max, value = n, cls = '') =>
+  `<div class="meter ${cls}"><span>${label}</span><span class="track"><i style="width:${max ? Math.round((n / max) * 100) : 0}%"></i></span><b>${value}</b></div>`;
+
+function renderStats() {
+  const d = dash;
+  const k = d.kpi;
+  const cash = (n) => money(n, d.campaign.currency, lang);
+  const left = Math.round((Date.parse(d.campaign.deadline) - Date.parse(new Date().toISOString().slice(0, 10))) / 864e5);
+  const low = d.queue.reduce((sum, p) => sum + p.exposure.low, 0);
+  const high = d.queue.reduce((sum, p) => sum + p.exposure.high, 0);
+  const stat = (label, value, cls = '') => `<div class="stat ${cls}"><span>${label}</span><b>${value}</b></div>`;
+  $('stats').innerHTML = stat(u('u_reached'), `${k.verified} / ${k.total}`, k.total && k.verified === k.total ? 'good' : '')
+    + stat(u(left < 0 ? 'u_days_over' : 'u_days_left'), Math.abs(left), left < 0 && k.verified < k.total ? 'bad' : '')
+    + (high ? stat(u('u_money'), `${cash(low)} – ${cash(high)}`, 'bad money') : '');
+}
+
+function renderWave() {
+  const { rings, dots } = waveLayout(dash.points);
+  const c = WAVE_SIZE / 2;
+  const circle = (radius, extra) => `<circle cx="${c}" cy="${c}" r="${radius}" fill="none" ${extra}/>`;
+  const name = Object.fromEntries(dash.points.map((p) => [p.aKey, p]));
+  $('wave').innerHTML = rings.map((ring) => circle(ring.radius, 'stroke="var(--line)" stroke-width="1.5"')
+      + `<text x="${c}" y="${c - ring.radius - 12}" text-anchor="middle">${esc(shortDate(ring.day))}</text>`).join('')
+    + circle(REACH_RADIUS, 'stroke="var(--ok)" stroke-width="2"')
+    + `<circle cx="${c}" cy="${c}" r="30" fill="var(--text)"/><text x="${c}" y="${c + 4}" text-anchor="middle" style="fill:var(--card);font-weight:700">${u('u_hq_center')}</text>`
+    + dots.map((dot) => `<circle class="dot ${dot.kind}" cx="${dot.x}" cy="${dot.y}" r="${dot.r}" tabindex="0" role="button" data-act="dot" data-key="${esc(dot.aKey)}"><title>${esc(name[dot.aKey].location)}</title></circle>`).join('');
+  const present = Object.fromEntries(WAVE_KINDS.map((kind) => [kind, dots.filter((d) => d.kind === kind).length]));
+  renderStrip(present, dots.length);
+  $('legend').innerHTML = WAVE_KINDS.filter((kind) => present[kind])
+    .map((kind) => `<span><i class="${kind}"></i>${u(`u_w_${kind}`)} ${present[kind]}</span>`).join('');
+  $('waveInfo').textContent = u('u_wave_hint');
+}
+
+function renderToday() {
+  const d = dash;
+  const todo = (cls, title, button) => `<div class="todo ${cls}"><span>${title}</span>${button}</div>`;
+  const show = (target) => `<button class="small" data-act="goto" data-target="${target}">${u('u_td_show')}</button>`;
+  const count = (n, label) => `<b class="n">${n}</b>${label}`;
+  const waiting = d.points.filter((p) => p.waitingForLocation).length;
+  const reviews = d.points.filter((p) => p.status === 'submitted').length;
+  const rechecks = d.points.filter((p) => p.status === 'reaudit_pending').length;
+  const items = [...d.hqClusters].sort((x, y) => y.count - x.count).slice(0, 2).map((cl) => todo('bad',
+      `<b class="n">${cl.count}</b>${esc(causeLabel(lang, cl.code))}`,
+      cl.taskKey ? `<button class="small primary" data-act="issue" data-issue="${esc(cl.taskKey)}">${u('u_td_open')}</button>` : '')).join('')
+    + (reviews ? todo('warn', count(reviews, u('u_td_review')), show('reviewCard')) : '')
+    + (waiting ? todo('', count(waiting, u('u_td_silent')), show('waitingCard')) : '')
+    + (rechecks ? todo('info', count(rechecks, u('u_td_reaudit')), show('reauditCard')) : '');
+  $('today').innerHTML = items || `<div class="dim">${u('u_td_none')}</div>`;
+  return $('today').querySelector('.todo > span')?.innerHTML || '';
+}
+
+/** One friendly line on top: how far the decision got and the first thing to do. */
+// Language names in the interface language, so an English sentence says "Russian".
+const LANG_NAMES = {
+  en: { en: 'English', ru: 'Russian', es: 'Spanish' },
+  ru: { en: 'английском', ru: 'русском', es: 'испанском' },
+  es: { en: 'inglés', ru: 'ruso', es: 'español' },
+};
+
+/** Says why campaign text may be in another language than the interface. */
+function renderCampaignLang() {
+  const cl = dash.campaign.lang;
+  $('campLang').hidden = !cl || cl === lang;
+  $('campLang').textContent = fill(u('u_camp_lang'), { l: (LANG_NAMES[lang] || LANG_NAMES.en)[cl] || cl });
+}
+
+function renderHello(next) {
+  const k = dash.kpi;
+  const all = k.total > 0 && k.verified === k.total;
+  $('hello').textContent = all ? u('u_hello_all') : fill(u('u_hello'), { v: k.verified, n: k.total });
+  // `next` is markup renderToday already escaped.
+  $('helloSub').innerHTML = next ? `${esc(u('u_hello_next'))} ${next}` : esc(u('u_hello_none'));
+}
+
+/** The same counts as the wave legend, as one bar. */
+function renderStrip(present, total) {
+  $('strip').innerHTML = WAVE_KINDS.filter((kind) => present[kind])
+    .map((kind) => `<i class="${kind}" style="width:${(present[kind] / total) * 100}%"></i>`).join('');
+  $('strip').setAttribute('aria-label', WAVE_KINDS.filter((kind) => present[kind]).map((kind) => `${u(`u_w_${kind}`)} ${present[kind]}`).join(', '));
+}
+
+function renderReference() {
+  const button = (label) => (dash.canManage ? `<button class="small" data-act="pickReference">${label}</button>` : '');
+  $('reference').innerHTML = reference
+    ? `<img data-act="zoom" alt="${esc(u('u_reference'))}" src="${esc(reference)}" />${button(u('u_ref_replace'))}`
+    : dash.campaign.hasReference ? `<div class="none dim">${u('u_loading')}</div>`
+      : `<div class="none dim">${u('u_ref_none')}</div>${button(u('u_ref_add'))}`;
 }
 
 function render() {
   const d = dash;
-  const k = d.kpi;
   const cash = (n) => money(n, d.campaign.currency, lang);
   const manage = (html) => (d.canManage ? html : `<span class="dim">${u('u_admin_only')}</span>`);
   const byStatus = (s) => d.points.filter((p) => p.status === s);
   const none = (key) => `<div class="dim">${u(key)}</div>`;
 
-  const C = 2 * Math.PI * 52;
-  $('verRing').setAttribute('stroke-dasharray', `${(k.ver / 100) * C} ${C}`);
-  $('verText').textContent = `${k.ver}%`;
-  $('kpis').innerHTML = [
-    [k.total, 'u_k_total', ''], [k.verified, 'u_k_verified', 'good'], [k.submitted, 'u_k_submitted', 'warn'],
-    [k.silent + k.rejected, 'u_k_silent', ''], [k.systemicHqCauses, 'u_k_hq', k.systemicHqCauses ? 'bad' : 'good'],
-    [k.reauditFailed, 'u_k_failed', k.reauditFailed ? 'bad' : 'good'],
-  ].map(([n, key, cls]) => `<div class="kpi ${cls}"><div class="n">${n}</div><div class="l">${u(key)}</div></div>`).join('');
-
-  $('grid').innerHTML = d.points.map((p) => `<div class="sq ${esc(p.status)}" title="${esc(p.location)} — ${esc(t(lang, `st_${p.status}`))}"></div>`).join('');
-  $('legend').innerHTML = ['assigned', 'submitted', 'verified', 'rejected', 'reaudit_pending', 'reaudit_passed', 'reaudit_failed']
-    .map((s) => `<span><i class="sw ${s}"></i>${esc(t(lang, `st_${s}`))}</span>`).join('');
+  renderStats();
+  renderWave();
+  renderHello(renderToday());
+  renderCampaignLang();
+  renderReference();
 
   const waiting = byStatus('submitted');
   $('verify').innerHTML = waiting.map((p) => `
-    <div class="proof" data-card="${esc(p.aKey)}">
+    <div class="proof ${p.causeCode ? 'blockedProof' : ''}" data-card="${esc(p.aKey)}">
       <div class="photo dim">${u('u_loading')}</div>
       <div class="body">
         <div><b>${esc(p.location)}</b> <span class="dim">${esc(p.region || '')}</span></div>
@@ -97,25 +222,37 @@ function render() {
   $('sourceLine').innerHTML = source ? `${u('u_shipped_in')} <button class="small" data-act="issue" data-issue="${esc(source)}">${esc(source)}</button>` : '';
 
   $('waiting').innerHTML = d.points.filter((p) => p.waitingForLocation).sort((x, y) => y.exposure.high - x.exposure.high).map((p) => `
-    <div class="item" data-card="${esc(p.aKey)}" style="flex-wrap:wrap;align-items:center">
-      <span>${esc(p.location)} <span class="dim">${esc(t(lang, `st_${p.status}`))}${p.remindedAt ? ` · ${u('u_reminded')} ${esc(p.remindedAt.slice(0, 10))}` : ''}</span></span>
-      ${p.proofUrl ? `<button class="small" data-act="remind">${u('u_remind')}</button>` : ''}
+    <div class="item" data-card="${esc(p.aKey)}">
+      <span>${esc(p.location)} <span class="lozenge">${esc(t(lang, `st_${p.status}`))}</span><span class="dim">${p.remindedAt ? ` · ${u('u_reminded')} ${esc(p.remindedAt.slice(0, 10))}` : ''}</span></span>
+      ${p.proofUrl ? `<button class="small" data-act="contact" data-remind="1">${u('u_remind')}</button>` : ''}
     </div>`).join('') || none('u_no_waiting');
 
-  $('sysList').innerHTML = d.hqClusters.map((c) => `
-    <div class="item"><span><b>${esc(causeLabel(lang, c.code))}</b><br/><span class="dim">${esc(c.locations.join(', '))}</span></span>
-      <span class="tag hq">${u('u_points')}: ${c.count}</span></div>`).join('') || none('u_no_systemic');
+  const clusters = [...d.hqClusters].sort((x, y) => y.count - x.count);
+  $('sysList').innerHTML = clusters.map((c) => meter(
+    `${esc(causeLabel(lang, c.code))}<br/><span class="dim">${esc(c.locations.join(', '))}</span>`, c.count, clusters[0].count, c.count, 'bad')).join('') || none('u_no_systemic');
 
-  const max = Math.max(1, ...d.queue.map((p) => p.exposure.high));
-  $('queue').innerHTML = d.queue.slice(0, 10).map((p) => `
-    <div class="item" style="display:block">
-      <div style="display:flex;justify-content:space-between;gap:10px">
-        <span>${esc(p.location)} ${p.causeCode ? `<span class="tag ${p.causeHQ ? 'hq' : 'store'}">${u(p.causeHQ ? 'u_hq' : 'u_store')}</span>` : ''}<br/>
-        <span class="dim">${esc(p.causeCode ? causeLabel(lang, p.causeCode) : t(lang, `st_${p.status}`))} · ${p.exposure.days} ${u('u_overdue')}</span></span>
-        <span>${cash(p.exposure.low)} – ${cash(p.exposure.high)}</span>
-      </div>
-      <div class="bar"><i style="width:${Math.round((p.exposure.high / max) * 100)}%"></i></div>
-    </div>`).join('') || none('u_all_verified');
+  // Money by reason: locations overdue by the same days would otherwise draw identical bars.
+  const reasons = new Map();
+  for (const p of d.queue) {
+    const label = p.causeCode ? causeLabel(lang, p.causeCode) : t(lang, `st_${p.status}`);
+    const r = reasons.get(label) || { label, names: [], low: 0, high: 0 };
+    r.names.push(p.location);
+    r.low += p.exposure.low;
+    r.high += p.exposure.high;
+    reasons.set(label, r);
+  }
+  const ranked = [...reasons.values()].sort((x, y) => y.high - x.high || y.names.length - x.names.length);
+  const max = Math.max(1, ...ranked.map((r) => r.high));
+  $('queue').innerHTML = ranked.map((r) => meter(
+    `${esc(r.label)}<br/><span class="dim">${esc(r.names.join(', '))}</span>`,
+    r.high, max, `${cash(r.low)} – ${cash(r.high)}`, 'bad')).join('') || none('u_all_verified');
+
+  const accepted = d.points.filter((p) => p.status === 'verified' || p.status.startsWith('reaudit_')).length;
+  const total = d.kpi.total;
+  $('funnel').innerHTML = [
+    ['u_f_assigned', total], ['u_f_responded', total - d.points.filter((p) => p.status === 'assigned').length],
+    ['u_f_accepted', accepted], ['u_f_checked', d.trust.sample], ['u_f_held', d.trust.passed],
+  ].map(([key, n]) => meter(u(key), n, total)).join('');
 
   $('reaudit').innerHTML = byStatus('reaudit_pending').map((p) => `
     <div class="item" data-card="${esc(p.aKey)}" style="flex-wrap:wrap"><span>${esc(p.location)}</span>
@@ -128,6 +265,29 @@ function render() {
   renderLinks();
 }
 
+/** Re-encodes the picture on this device so it fits the app storage. */
+async function shrink(file) {
+  const bitmap = await createImageBitmap(file).catch(() => { throw new Error(u('u_ref_bad')); });
+  for (const [side, quality] of [[900, 0.75], [720, 0.65], [560, 0.55]]) {
+    const k = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * k);
+    canvas.height = Math.round(bitmap.height * k);
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const base64 = canvas.toDataURL('image/jpeg', quality).split(',')[1];
+    if (base64.length <= 200_000) return base64;
+  }
+  throw new Error(u('u_ref_bad'));
+}
+
+/** A proof opens next to the reference, so the two can be compared. */
+function zoomIn(img) {
+  const figure = (src, label) => `<figure><img alt="" src="${esc(src)}" />${label}</figure>`;
+  const isProof = Boolean(img.closest('.proof'));
+  $('zoom').innerHTML = (reference ? figure(reference, u('u_reference')) : '') + (isProof ? figure(img.src, u('u_your_proof')) : '');
+  $('zoom').style.display = 'flex';
+}
+
 function renderLinks() {
   const d = dash;
   if (!d.canManage) { $('links').innerHTML = `<tr><td class="dim">${u('u_admin_only')}</td></tr>`; return; }
@@ -136,19 +296,27 @@ function renderLinks() {
       <td>${esc(p.location)}</td>
       <td><span class="dim">${esc(t(lang, `st_${p.status}`))}</span></td>
       <td style="width:42%">${p.proofUrl ? `<input readonly value="${esc(p.proofUrl)}" aria-label="link" />` : `<span class="dim">${p.linkState === 'revoked' ? u('u_revoked') : p.linkState === 'expired' ? u('u_expired') : '—'}</span>`}</td>
-      <td style="text-align:right;white-space:nowrap">${p.proofUrl ? `<button class="small" data-act="copy">${u('u_copy')}</button> <button class="small" data-act="whatsapp">${u('u_whatsapp')}</button> <button class="small danger" data-act="revoke">${u('u_revoke')}</button> ` : ''}<button class="small" data-act="reissue">${u('u_new_link')}</button></td>
+      <td style="text-align:right;white-space:nowrap">${p.proofUrl ? `<button class="small" data-act="copy">${u('u_copy')}</button> <button class="small" data-act="contact">${u('u_send')}</button> <button class="small danger" data-act="revoke">${u('u_revoke')}</button> ` : ''}<button class="small" data-act="reissue">${u('u_new_link')}</button></td>
     </tr>`).join('');
 }
+
+/**
+ * Jira opens an app's links in a new tab, which a phone blocks after the round trip to Jira.
+ * On a touch screen the link opens in the same tab instead; the back button returns to Jira.
+ */
+const go = (url) => (matchMedia('(pointer: coarse)').matches ? router.navigate(url) : router.open(url));
 
 const card = (aKey, container = 'verify') => [...$(container).querySelectorAll('[data-card]')].find((el) => el.dataset.card === aKey);
 
 /** Photos are loaded one by one so a large queue does not hold up the page. */
+/** Photos load three at a time: one by one took a second each, all at once would crowd Jira. */
 async function loadEvidence(points) {
   const campaignId = dash.campaign.id;
-  for (const p of points.slice(0, 12)) {
-    if (dash.campaign.id !== campaignId) return;
-    await showEvidence(p.aKey);
-  }
+  const queue = points.slice(0, 12);
+  const worker = async () => {
+    while (queue.length && dash.campaign.id === campaignId) await showEvidence(queue.shift().aKey);
+  };
+  await Promise.all([worker(), worker(), worker()]);
   for (const p of points.slice(12)) {
     const el = card(p.aKey);
     if (el) el.querySelector('.photo').innerHTML = `<button class="small" data-act="evidence">${u('u_show_proof')}</button>`;
@@ -178,12 +346,12 @@ function askReason(container, placeholder, action) {
 }
 
 /** Adds locations in batches with visible progress; what failed stays in `pending` for a retry. */
-async function addInBatches(campaignId, ids) {
+async function addInBatches(campaignId, ids, label = u('u_progress')) {
   const left = [...ids];
   const failed = [];
   let error = '';
   while (left.length) {
-    say(`${u('u_progress')}: ${ids.length - left.length} / ${ids.length}`);
+    say(`${label}: ${ids.length - left.length} / ${ids.length}`);
     const batch = left.splice(0, boot.batchSize);
     const r = await invoke('addCampaignLocations', { campaignId, locationIds: batch });
     if (r.failed) { failed.push(...batch); error = r.error; }
@@ -214,9 +382,10 @@ async function createCampaign() {
 }
 
 async function loadDemo(projectKey) {
+  say(u('u_demo_start'));
   const { campaignId, locationIds } = await invoke('startDemo', { projectKey, lang });
   boot = boot || (await invoke('getBootstrap'));
-  const { failed, error } = await addInBatches(campaignId, locationIds);
+  const { failed, error } = await addInBatches(campaignId, locationIds, u('u_demo_tasks'));
   if (failed.length) throw new Error(error);
   say(u('u_finishing'));
   await invoke('finishDemo', { campaignId });
@@ -228,8 +397,15 @@ async function loadDemo(projectKey) {
 const ACTIONS = {
   setup: () => { $('setup').hidden = false; $('setup').scrollIntoView(); },
   demo: (b) => loadDemo($(b.dataset.key).value.trim()),
-  issue: (b) => router.open(`/browse/${b.dataset.issue}`),
-  zoom: (img) => { $('zoom').querySelector('img').src = img.src; $('zoom').style.display = 'flex'; },
+  issue: (b) => go(`/browse/${b.dataset.issue}`),
+  zoom: zoomIn,
+  goto: (b) => $(b.dataset.target).scrollIntoView({ behavior: 'smooth', block: 'start' }),
+  pickReference: () => $('refFile').click(),
+  dot: (el) => {
+    const p = dash.points.find((x) => x.aKey === el.dataset.key);
+    $('wave').querySelectorAll('.dot').forEach((d) => d.classList.toggle('on', d === el));
+    $('waveInfo').innerHTML = `<b>${esc(p.location)}</b><span>${esc(p.causeCode && p.status !== 'verified' ? causeLabel(lang, p.causeCode) : t(lang, `st_${p.status}`))}</span><button class="small" data-act="issue" data-issue="${esc(p.issueKey)}">${esc(p.issueKey)}</button>`;
+  },
   evidence: (b, aKey) => showEvidence(aKey),
   accept: async (b, aKey) => { await invoke('verifyProof', { aKey, decision: 'accept' }); await loadDash(); },
   askReject: (b, aKey, box) => askReason(box, u('u_reason'), 'reject'),
@@ -245,18 +421,11 @@ const ACTIONS = {
     try { await navigator.clipboard.writeText(input.value); ok = true; } catch { ok = document.execCommand('copy'); }
     say(u(ok ? 'u_copied' : 'u_copy_manual'));
   },
-  whatsapp: (b, aKey) => {
-    const p = dash.points.find((x) => x.aKey === aKey);
-    const text = `${t(dash.campaign.lang, 'p_title')}: ${dash.campaign.name} — ${p.location}. ${p.proofUrl}`;
-    return router.open(`https://wa.me/${p.waNumber || ''}?text=${encodeURIComponent(text)}`);
-  },
-  remind: async (b, aKey) => {
-    const p = dash.points.find((x) => x.aKey === aKey);
-    const L = dash.campaign.lang;
-    const text = `${t(L, 'm_remind')}: ${dash.campaign.name} — ${p.location}. ${t(L, 'p_due')}: ${dash.campaign.deadline}. ${p.proofUrl}`;
-    await router.open(`https://wa.me/${p.waNumber || ''}?text=${encodeURIComponent(text)}`);
-    await invoke('markReminded', { aKey });
-    await loadDash();
+  contact: async (b, aKey) => {
+    const remind = Boolean(b.dataset.remind);
+    const { url } = await invoke('contactLink', { aKey, remind, lang });
+    await go(url);
+    if (remind) await loadDash();
   },
   revoke: async (b, aKey) => { await invoke('revokeLink', { aKey }); await loadDash(); },
   reissue: async (b, aKey) => { await invoke('reissueLink', { aKey }); await loadDash(); },
@@ -269,6 +438,17 @@ document.addEventListener('click', (e) => {
   act(el.tagName === 'BUTTON' ? el : null, async () => ACTIONS[el.dataset.act](el, box?.dataset.card, box));
 });
 $('zoom').onclick = () => { $('zoom').style.display = 'none'; };
+$('wave').addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.act === 'dot') { e.preventDefault(); ACTIONS.dot(e.target); }
+});
+$('refFile').onchange = () => act(null, async () => {
+  const file = $('refFile').files[0];
+  if (!file) return;
+  await invoke('setReference', { campaignId: dash.campaign.id, photoBase64: await shrink(file) });
+  $('refFile').value = '';
+  await loadDash();
+  say(u('u_ref_saved'));
+});
 $('campaignSelect').onchange = () => act(null, loadDash);
 $('btnSetup').onclick = () => { $('setup').hidden = !$('setup').hidden; };
 $('btnReaudit').onclick = () => act($('btnReaudit'), async () => {
@@ -294,4 +474,19 @@ $('langSelect').onchange = () => {
 $('langSelect').value = lang;
 $('cCurrency').innerHTML = CURRENCIES.map((c) => `<option>${c}</option>`).join('');
 applyStrings();
-act(null, () => load());
+async function start() {
+  // Jira's own colors and light/dark theme; the page still works with the fallbacks if this fails.
+  await view.theme.enable().catch(() => {});
+  $('booting').hidden = false;
+  $('bootRetry').hidden = true;
+  $('bootText').textContent = u('u_booting');
+  try {
+    await load();
+    $('booting').hidden = true;
+  } catch (e) {
+    $('bootText').textContent = `${u('u_boot_failed')} ${e.message}`;
+    $('bootRetry').hidden = false;
+  }
+}
+$('bootRetry').onclick = start;
+start();

@@ -21,7 +21,8 @@ modules:
   rovo:agent:
     - key: wavefront-analyst
       name: Wavefront Analyst
-      description: Reports how a decision rollout is doing across locations — verified execution, systemic HQ failures, fix-first queue, spot re-audit results.
+      description: Reports how a decision rollout is doing across locations — verified
+        execution, systemic HQ failures, fix-first queue, spot re-audit results.
       actions:
         - wf-list-campaigns
         - wf-campaign-detail
@@ -30,23 +31,29 @@ modules:
         - Any systemic HQ failures right now?
         - What should we fix first?
         - Which locations have not sent proof?
+        - Who has to act first, and on which Jira task?
       prompt: resource:agent-prompts;analyst-instructions.md
 
   action:
     - key: wf-list-campaigns
       name: List rollout campaigns with status
-      description: Lists Wavefront campaigns visible to the current user with verified-execution KPIs. Use first to find a campaign id or name.
+      description: Lists Wavefront campaigns visible to the current user with
+        verified-execution KPIs. Use first to find a campaign id or name.
       actionVerb: GET
       function: fn-rovo-campaigns
     - key: wf-campaign-detail
       name: Get campaign execution details
-      description: Per-location statuses, systemic HQ failure clusters, fix-first queue by estimated exposure, and spot re-audit results for one Wavefront campaign.
+      description: Per-location statuses, systemic HQ failure clusters, fix-first
+        queue by estimated exposure, and spot re-audit results for one Wavefront
+        campaign.
       actionVerb: GET
       function: fn-rovo-campaign-detail
       inputs:
         campaignId:
           title: Campaign ID, name or Jira issue key
-          description: Wavefront campaign id (e.g. "c1733...") part of its name, or the key of the issue that shipped the change. If omitted, the most recent campaign is used.
+          description: Wavefront campaign id (e.g. "c1733...") part of its name, or the
+            key of the issue that shipped the change. If omitted, the most
+            recent campaign is used.
           required: false
           type: string
 
@@ -63,35 +70,35 @@ modules:
 
   function:
     - key: fn-proof
-      handler: src/webtrigger.handler
+      handler: webtrigger.handler
     - key: fn-reaudit
-      handler: src/reaudit.daily
+      handler: reaudit.daily
     - key: fn-api
-      handler: src/resolver.handler
+      handler: resolver.handler
     - key: fn-rovo-campaigns
-      handler: src/rovo.listCampaigns
+      handler: rovo.listCampaigns
     - key: fn-rovo-campaign-detail
-      handler: src/rovo.campaignDetail
+      handler: rovo.campaignDetail
 
-  resource:
-    - key: dashboard
-      path: static/app
-    - key: rollout-panel
-      path: static/panel
-    - key: agent-prompts
-      path: prompts
+# Статика интерфейсов и инструкции агента (секция верхнего уровня, не внутри modules)
+resources:
+  - key: dashboard
+    path: static/app
+  - key: rollout-panel
+    path: static/panel
+  - key: agent-prompts
+    path: prompts
 
 permissions:
   content:
     styles:
       - 'unsafe-inline' # стили дашборда лежат в index.html
   scopes:
-    - storage:app     # Forge KVS
-    - read:jira-work   # чтение задач кампании
-    - write:jira-work  # создание задач на точки, вложения с фото, связанные задачи ЦО, комментарии
+    - storage:app # Forge KVS
+    - read:jira-work # чтение задач кампании
+    - write:jira-work # создание задач на точки, вложения с фото, связанные задачи ЦО, комментарии
 
 app:
-  # Заменяется автоматически после команды: forge register
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/c85ff784-bb64-4611-bee8-4cab99d72f50
   runtime:
     name: nodejs24.x

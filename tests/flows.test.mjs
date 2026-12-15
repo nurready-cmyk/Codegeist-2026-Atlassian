@@ -134,7 +134,7 @@ test('чтение: ссылки точек только администрат�
   assert.equal(viewer.points[0].proofUrl, undefined);
   const boot = await invoke('getBootstrap', {});
   assert.ok(boot.locations.every((l) => !('contact' in l)));
-  assert.ok(viewer.points.every((p) => !('waNumber' in p) && !('linkState' in p)));
+  assert.ok(viewer.points.every((p) => !('phone' in p) && !('email' in p) && !('linkState' in p)));
 
   jira.granted = [];
   await assert.rejects(invoke('getDashboard', { campaignId: campaign.id }), /Not allowed/);
@@ -185,7 +185,7 @@ test('large network: 45 locations in batches; a failed one is retried without du
   const d = await invoke('getDashboard', { campaignId });
   assert.equal(d.kpi.total, 45);
   assert.equal(d.campaign.currency, 'EUR');
-  assert.equal(d.points.find((p) => p.location === 'Net 3').waNumber, '77010000003');
+  assert.equal(d.points.find((p) => p.location === 'Net 3').phone, '77010000003');
 });
 
 test('review: the reviewer gets the photo and the real checklist; client labels are ignored', async () => {
@@ -234,7 +234,12 @@ test('rovo: numbers match the dashboard, nothing secret, nothing without access'
   assert.equal(detail.verifiedExecutionRate, d.kpi.ver);
   assert.deepEqual(detail.spotReaudit.sample, d.trust.sample);
   assert.equal(d.trust.sample, 2);
-  assert.doesNotMatch(JSON.stringify(detail), /token|proofUrl|contact|waNumber/i);
+  assert.doesNotMatch(JSON.stringify(detail), /token|proofUrl|contact|phone|email|comment/i);
+  // The agent's first action is the dashboard's first action: the biggest HQ blocker and its task.
+  const top = [...d.hqClusters].sort((x, y) => y.count - x.count)[0];
+  assert.equal(detail.systemicHqFailures[0].hqTaskKey, top.taskKey);
+  assert.match(detail.nextStep, new RegExp(`HQ task ${top.taskKey}`));
+  assert.equal(detail.waitingForReview.length, d.points.filter((p) => p.status === 'submitted').length);
   assert.match((await invoke('getEvidence', { aKey: d.points.find((p) => p.status === 'submitted').aKey })).photo, /^data:image\/jpeg;base64,/);
   jira.granted = [];
   assert.deepEqual((await listCampaigns()).campaigns, []);
@@ -318,4 +323,129 @@ test('the same photo sent by two locations reaches the reviewer as a warning', a
   const evidence = await invoke('getEvidence', { aKey: second.aKey });
   assert.deepEqual([evidence.duplicateOf.exact, evidence.duplicateOf.sameLocation], [true, false]);
   assert.match(evidence.duplicateOf.location, /^Точка /);
+});
+
+test('reference photo: project admin sets it, viewers and the location see it, bad files refused', async () => {
+  const { campaign, token } = await campaignWithPoint();
+  const open = async () => (await webtrigger({ method: 'GET', queryParameters: { token: [token], lang: ['en'] } })).body;
+  assert.ok(!(await open()).includes('It should look like this'));
+
+  jira.granted = VIEWER;
+  await assert.rejects(invoke('setReference', { campaignId: campaign.id, photoBase64: JPEG }), /Not allowed/);
+  jira.granted = PROJECT_ADMIN;
+  await assert.rejects(invoke('setReference', { campaignId: campaign.id, photoBase64: Buffer.from('<svg>').toString('base64') }), /not a JPEG/);
+  await assert.rejects(invoke('setReference', { campaignId: campaign.id, photoBase64: 'A'.repeat(200_001) }), /too large/);
+  await invoke('setReference', { campaignId: campaign.id, photoBase64: JPEG });
+
+  jira.granted = VIEWER;
+  assert.equal((await invoke('getReference', { campaignId: campaign.id })).photo, `data:image/jpeg;base64,${JPEG}`);
+  assert.equal((await invoke('getDashboard', { campaignId: campaign.id })).campaign.hasReference, true);
+  assert.ok((await open()).includes(`data:image/jpeg;base64,${JPEG}`));
+  jira.granted = [];
+  await assert.rejects(invoke('getReference', { campaignId: campaign.id }), /Not allowed/);
+});
+
+test('issue types are picked by level, not by name, so a Russian Jira works', async () => {
+  jira.created.length = 0;
+  await campaignWithPoint();
+  assert.deepEqual(jira.created.slice(0, 2), [{ id: '9' }, { id: '2' }]); // Эпик, then Задача (not История)
+  const { issueTypes } = await import('../src/jira.js');
+  await assert.rejects(issueTypes('NOPE'), /not found/);
+});
+
+test('contact page: admins only, contact stays out of the URL, key expires, message carries the form link', async () => {
+  const { aKey, token } = await campaignWithPoint();
+  await set(`location:${(await get(aKey)).locationId}`, { ...(await get(`location:${(await get(aKey)).locationId}`)), contact: '+1 202 555 0101, shop@example.com' });
+
+  jira.granted = VIEWER;
+  await assert.rejects(invoke('contactLink', { aKey, remind: true, lang: 'ru' }), /Not allowed|admin/i);
+
+  jira.granted = PROJECT_ADMIN;
+  const { url } = await invoke('contactLink', { aKey, remind: true, lang: 'ru' });
+  assert.doesNotMatch(url, /555|shop|example\.com\/?.*@/);
+  const key = new URL(url).searchParams.get('contact');
+  assert.match(key, /^[a-f0-9]{32}$/);
+  assert.ok((await get(aKey)).remindedAt, 'opening it as a reminder marks the location reminded');
+
+  const page = await webtrigger({ method: 'GET', queryParameters: { contact: [key] } });
+  assert.equal(page.statusCode, 200);
+  assert.deepEqual(page.headers['Cache-Control'], ['no-store']);
+  assert.match(page.body, /href="tel:\+12025550101"/);
+  assert.match(page.body, /href="sms:\+12025550101\?&amp;body=/);
+  assert.match(page.body, /href="mailto:shop@example\.com\?subject=/);
+  assert.match(page.body, /Позвонить/);
+  assert.ok(page.body.includes(`token=${token}`), 'the message holds the location form link');
+
+  await set(`contact:${key}`, { ...(await get(`contact:${key}`)), expiresAt: new Date(Date.now() - 1000).toISOString() });
+  assert.equal((await webtrigger({ method: 'GET', queryParameters: { contact: [key] } })).statusCode, 403);
+  assert.equal((await webtrigger({ method: 'GET', queryParameters: { contact: ['../etc'] } })).statusCode, 400);
+});
+
+test('public pages: bad link shapes never reach storage, safety headers on every answer', async () => {
+  const { token } = await campaignWithPoint();
+  for (const bad of ['x', '../../etc', 'A'.repeat(40), `${token}0`]) {
+    const res = await webtrigger({ method: 'GET', queryParameters: { token: [bad] } });
+    assert.equal(res.statusCode, 403, bad);
+    assert.equal(await get(`rl:${bad}`), undefined, 'no rate-limit record for a malformed link');
+  }
+
+  const page = await webtrigger({ method: 'GET', queryParameters: { token: [token] } });
+  assert.equal(page.statusCode, 200);
+  const csp = page.headers['Content-Security-Policy'][0];
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.match(csp, /connect-src 'self'/);
+  assert.deepEqual(page.headers['Referrer-Policy'], ['no-referrer']);
+  assert.deepEqual(page.headers['X-Content-Type-Options'], ['nosniff']);
+  assert.deepEqual(page.headers['Cache-Control'], ['no-store']);
+
+  const odd = await webtrigger({ method: 'POST', queryParameters: { token: [token] }, body: JSON.stringify({ submissionId: 'a/b:c', photoBase64: JPEG }) });
+  assert.equal(odd.statusCode, 400);
+});
+
+test('admin input limits: long names, too many requirements and oversized imports are refused', async () => {
+  jira.granted = ADMIN;
+  const base = { deadline: '2026-12-31', upliftLow: 1, upliftHigh: 2, projectKey: 'WF', requirementsText: 'a' };
+  await assert.rejects(invoke('createCampaign', { ...base, name: 'x'.repeat(121) }), /longer than 120/);
+  await assert.rejects(invoke('createCampaign', { ...base, name: 'ok', requirementsText: Array.from({ length: 21 }, (_, i) => `r${i}`).join('\n') }), /at most 20/);
+  await assert.rejects(invoke('createCampaign', { ...base, name: 'ok', requirementsText: 'y'.repeat(201) }), /at most 200/);
+  await assert.rejects(invoke('importLocations', { csv: Array.from({ length: 501 }, (_, i) => `L${i}`).join('\n') }), /at most 500/);
+  await assert.rejects(invoke('importLocations', { csv: `${'n'.repeat(101)};City` }), /too long/);
+});
+
+test('plan B: a busy Jira (429) is asked again, and gives up after two retries', async () => {
+  jira.throttle = 2;
+  const { campaign } = await campaignWithPoint();
+  assert.ok(campaign.epicKey, 'created after two 429 answers');
+  assert.equal(jira.throttle, 0);
+
+  jira.throttle = 3;
+  await assert.rejects(campaignWithPoint(), /429/);
+  jira.throttle = 0;
+});
+
+test('one round trip: bootstrap carries the dashboard of the asked campaign, admin fields only for admins', async () => {
+  const { campaign } = await campaignWithPoint();
+  jira.granted = PROJECT_ADMIN;
+  const boot = await invoke('getBootstrap', { campaignId: campaign.id });
+  assert.equal(boot.dashboard.campaign.id, campaign.id);
+  assert.ok(boot.dashboard.points[0].proofUrl);
+  jira.granted = VIEWER;
+  const seen = await invoke('getBootstrap', { campaignId: 'unknown' });
+  assert.equal(seen.dashboard.campaign.id, seen.campaigns.at(-1).id, 'unknown id falls back to the newest');
+  assert.equal(seen.dashboard.points[0].proofUrl, undefined);
+});
+
+test('reloading the form does not use up the right to send the proof', async () => {
+  const { token } = await campaignWithPoint();
+  const open = () => webtrigger({ method: 'GET', queryParameters: { token: [token] } });
+  for (let i = 0; i < 60; i++) assert.equal((await open()).statusCode, 200);
+  assert.equal((await open()).statusCode, 429);
+  assert.equal((await post(token)).statusCode, 200);
+});
+
+test('a negative or non-numeric effect per day is refused', async () => {
+  const base = { name: 'M', deadline: '2026-12-01', requirementsText: 'a', projectKey: 'WF' };
+  for (const bad of [{ upliftLow: '-5', upliftHigh: '2' }, { upliftLow: '1', upliftHigh: 'abc' }]) {
+    await assert.rejects(invoke('createCampaign', { ...base, ...bad }), /zero or more/);
+  }
 });

@@ -1,97 +1,166 @@
-# Wavefront — Devpost submission draft
+# Wavefront — Devpost submission text
 
 > **Before submitting (do not submit while a box is open):**
-> - [ ] Deployed to a real site; photo upload, photo preview, consent prompt, links and Rovo agent checked
-> - [ ] Installation link
-> - [ ] Demo video: public on YouTube, under 5 minutes, shows the full loop
-> - [ ] Screenshots: review card with photo, systemic blocker, phone form, location links, Rovo answer
-> - [ ] "Inspiration" confirmed by the author as true to their own experience, or rewritten
-> - [ ] Pilot results added only if a pilot really happened (see PILOT.md)
+> - [x] Deployed to production; installation link created and checked (install page opens)
+> - [x] Screenshots in `docs/screenshots/`
+> - [ ] Demo video: public on YouTube, under 5 minutes, link added below and in the README
+> - [x] "Inspiration" chosen by the author (a "picture this" scenario, not a claimed personal story)
+> - [ ] Repository made public (the support link and README must open for judges)
+> - [x] Installation from the link tested on a second Jira site (Dec 15: install, demo load, accept; Rovo not available on that site)
 
-**Category:** Specialized Industries (distributed retail and hospitality networks)
-**Bonus:** Best Agents (Rovo agent) — select only after the agent works on a real site
-**Built with:** atlassian-forge, jira, rovo, forge-kvs, javascript, custom-ui, webtrigger, scheduled-trigger
+**Project name:** Wavefront
+
+**Elevator pitch (max 200 characters):**
+Shipped is not delivered. Wavefront proves, store by store, that a head-office decision really
+happened, routes blockers to the team that can fix them, and shows the cost of every day of delay.
+
+**Category:** Apps for Specialized Industries (retail and hospitality chains)
+
+**Bonus prize:** Best Agents (Rovo agent, `rovo:agent` with two Forge `action` modules)
+
+**Built with:** atlassian-forge, jira, rovo, forge-custom-ui, forge-kvs, web-trigger, scheduled-trigger, javascript, node.js, esbuild
+
+**Links:** GitHub repository · YouTube video · Installation link (see "Installation and testing")
 
 ---
 
 ## Inspiration
 
-Head offices of retail and coffee chains announce decisions every week — a new menu, a price
-change, a register update — and learn about execution from lagging sales reports. "88% done"
-in a spreadsheet often means "88% of managers replied". Rollout status lives in chats,
-blockers never reach the team that can remove them, and "done" is taken on faith.
+Picture a Monday. Head office launches a new winter menu in twelve coffee shops. By Friday the
+chat says "ok" twelve times. But in reality, one shop still has the old menu board, in another
+the new drink can't be rung up at the till, and somewhere else the menu went up and came down
+three days later.
+
+Head office doesn't see any of this. It calls, asks again, collects excuses, and doesn't know
+that half of them are about the same broken delivery. It doesn't know what this costs either.
+
+I built Wavefront for that Friday.
 
 ## What it does
 
-- **Shipped is not delivered.** Attach a campaign to the release task or any Jira issue that
-  shipped the change. The issue shows how many locations it actually reached and what blocks
-  the rest.
-- **Campaigns as Jira work.** A decision, a deadline, a checklist and an expected effect per
-  day per location. Wavefront opens an epic and one task per location.
-- **Proof from any phone, no login.** Each location has a personal link, sent with one tap
-  in WhatsApp. Checklist, reason if something is not done, photo.
-- **Review against evidence.** The reviewer sees the photo next to the checklist, then
-  accepts or sends it back; the location sees the reason on the same link.
-- **Reused photos are flagged.** A forwarded or resized copy of an earlier photo raises a
-  warning for the reviewer.
-- **Silent locations get reminded** with one tap in WhatsApp.
-- **Blockers get routed.** The same head office cause from many locations becomes one task,
-  not many disconnected tickets.
-- **Fix-first queue.** Ranked by estimated exposure (days overdue × effect per day), always
-  a range and always labeled as an estimate.
-- **Trust is measured.** A random 25% of accepted locations are re-checked after 7 days. The
-  dashboard shows the sample as it is and does not extrapolate.
-- **Wavefront Analyst (Rovo).** Ask how a rollout is going, what blocks it and what to fix
-  first. Read-only, permission-checked, same numbers as the dashboard.
+Wavefront turns a head-office decision into Jira work that every location must **prove**.
+
+- **Campaigns as Jira work.** A decision, a deadline, a 3–5 point checklist, a reference photo
+  of how it should look, and the expected effect per day. Wavefront creates an epic and one task
+  per location.
+- **Proof from any phone, no login.** Each location has a personal expiring link: reference
+  photo, checklist, the reason if something is not done, and a fresh camera photo.
+- **Reach every location.** One **Remind** button opens a contact page to call, text, WhatsApp
+  or email the location with the message ready. Contacts never travel in a URL.
+- **Review against the reference.** Accept, or send back with a reason the location sees on the
+  same link.
+- **The rollout wave.** The whole network in one picture: every location is a dot, those inside
+  the line are verified.
+- **Blockers find their owner.** The same head-office cause from many stores becomes one Jira
+  task for the team that can fix it.
+- **The cost of delay.** Days overdue × effect per day, always a range and always labelled as an
+  estimate.
+- **Trust is measured.** 25% of accepted locations are re-checked at random after 7 days, and a
+  reused photo is flagged.
+- **Shipped vs delivered.** A panel on the Jira issue that shipped the change shows how many
+  locations it really reached.
+- **Wavefront Analyst (Rovo).** Ask how the rollout is going and what to fix first.
+- English, Russian and Spanish interface; USD, EUR, GBP or KZT.
 
 ## How we built it
 
-- **Custom UI global page** for head office and an **issue context panel**, English and Russian.
-- **Web trigger** for the public mobile form: random expiring tokens that can be revoked,
-  rate limit, image signature check, protection against double submission.
-- **Forge KVS** for campaigns, assignments and tokens. Photos stay in Jira as attachments.
-- **Scheduled trigger** for re-audits.
-- **Rovo agent with two actions**, sharing the dashboard's calculation code.
-- Jira REST: writes as the app; permission checks and photo reads as the user.
-
-The app declares no external hosts or remotes.
-
-## Why Forge and Jira
-
-The head office already tracks work in Jira. Each location is an issue, each systemic blocker
-is a task someone owns, each photo is an attachment with history. Location staff need no
-licence and no training, which is what makes a network-wide rollout measurable at all.
+- **Jira global page (Custom UI)** for head office and an **issue context panel**, styled with
+  Atlassian design tokens so it feels native in Jira.
+- **Web trigger** for the public phone form and the admin contact page: random expiring tokens,
+  revocation, rate limits, strict security headers, image signature checks, idempotent submits.
+- **Forge KVS** for campaigns, assignments and tokens. Photos are Jira attachments.
+- **Scheduled trigger** for the daily re-audit sample.
+- **Rovo agent** with two read-only actions that reuse the dashboard's calculation code, so the
+  agent and the page always give the same next step.
+- Jira REST API v3: writes as the app with three scopes (`read:jira-work`, `write:jira-work`,
+  `storage:app`); permission checks and photo reads as the user, failing closed.
+- 38 automated tests with an in-memory fake of Forge and Jira, run in GitHub Actions.
+- Designed by a solo developer with AI coding assistants: the first scaffold with **Kiro**, everything
+  after it with **Claude Code**. Checked on a real Jira site at every step.
 
 ## Challenges we ran into
 
-- Platform contracts differ from intuition: web trigger events use `method`, query values and
-  response headers are arrays, `@forge/resolver` is CommonJS inside an ESM app.
-- A network of many locations does not fit one function call, so campaigns are filled in
-  small batches with visible progress, and a failed batch can be retried without duplicates.
-- Honest metrics are a design problem: we show sample sizes instead of a "trust score".
+- **Jira blocks phone links.** `tel:`, `sms:` and `mailto:` links and new tabs do not work from
+  an app inside Jira on a phone. We moved contact actions to a short-lived page outside Jira that
+  reads the contact on the server, so it never appears in a URL.
+- **A whole network does not fit in one function call.** Campaigns are filled in small batches
+  with visible progress, and a failed batch can be retried without duplicates.
+- **Speed.** The first version took about 7.7 s to show the dashboard and 14 s to load all photos.
+  One bootstrap request, parallel storage reads and photos three at a time brought it to about
+  4–4.5 s and 7 s. Jira "too many requests" answers are retried automatically.
+- **Honest metrics are a design problem.** We show sample sizes and ranges, never a made-up
+  "trust score" or an extrapolation.
+
+## Accomplishments that we're proud of
+
+- Store staff need nothing: no account, no app, no training. One link, one phone.
+- One systemic cause becomes one task. That is the moment head office stops chasing and starts
+  fixing.
+- The agent and the dashboard can never disagree, because they share the same code.
+- The demo flow passed three runs in a row on a real Jira site, in three languages.
 
 ## What we learned
 
 Verification for a person with a phone and no training is a different discipline from
-back-office software: one link, one screen, one photo.
+back-office software: one link, one screen, one photo. Every extra field costs a location.
 
 ## What's next
 
-- Locations in Kazakh and other languages.
-- Automatic scheduled reminders.
-- Marketplace listing.
+- Scheduled automatic reminders to silent locations.
+- More location languages, starting with Kazakh.
+- Point-of-sale integrations, so "prices updated" can be checked by data as well as by photo.
+- An Atlassian Marketplace listing.
 
 ---
 
+## Best Agents write-up (Rovo)
+
+**Wavefront Analyst** is a `rovo:agent` with two Forge `action` modules:
+
+| Action | What it returns |
+|---|---|
+| List rollout campaigns with status | every campaign the user can see, with the verified execution rate and counts |
+| Get campaign execution details | one campaign (by name, id, or the key of the Jira issue that shipped the change): next step, systemic HQ failures with their Jira task keys, proofs waiting for review, silent locations, a fix-first queue by estimated exposure, re-audit sample results |
+
+- **Same answer as the dashboard.** The actions call the same calculation code as the page, so the
+  agent's "next step" is the dashboard's next step.
+- **Safe by design.** Read-only `GET` actions; permissions checked against Jira for the asking
+  user; it never receives contacts, link tokens or comments; returned text is treated as data,
+  never as instructions. Accepting or rejecting proof is always done by a person.
+- **Useful questions:** "How is the current rollout going?", "Did WD-1 reach the stores?",
+  "What should we fix first?", "Any systemic HQ failures right now?"
+
+## How it meets the technology requirement
+
+A Forge app (manifest with `jira:globalPage`, `jira:issueContext`, `webtrigger`,
+`scheduledTrigger`, `rovo:agent`, `action`, `function` modules) that integrates with **Jira**
+(issues, epics, comments, attachments, issue links, permissions via REST API v3) and **Rovo**
+(agent and actions). No external hosts are declared; all data stays on the Atlassian platform.
+
 ## Installation and testing instructions (for judges)
 
-Requirements: Jira Cloud, Jira administrator rights, a project with `Epic` and `Task` issue
-types and the `Relates` link type.
+**Fastest path (about 2 minutes):** install from the link, open **Apps → Wavefront**, type your project
+key, press **Load demo data**. Everything below is optional exploring.
 
-1. Install with the installation link.
-2. Open **Apps → Wavefront**, allow access if asked.
-3. Enter the project key and press **Load demo data**.
-4. Open the demo release task (button **Rollout of …**) and its **Wavefront rollout** panel.
-5. Follow "Try it" in the README.
-6. For the agent, open Rovo chat, choose **Wavefront Analyst** and ask
-   "How is the current rollout campaign doing?"
+Requirements: a Jira Cloud site where you are a Jira administrator, and any Jira project (a new
+Kanban or Scrum project works; the app finds issue types by level, so a site in any language works).
+
+1. Open the **installation link**, choose your site and confirm. Then open **Apps → Wavefront**
+   and allow access if Jira asks.
+2. Choose a language (EN / RU / ES), type your project key and press **Load demo data**. In under
+   a minute you get a 12-location campaign in every state. It creates real Jira issues labelled DEMO.
+3. **Proof to review:** compare a photo with the reference; accept one, reject one with a reason.
+4. **Do today → Open HQ task:** one Jira task per systemic cause.
+5. **Location links:** open a link on a phone, tick the checklist, take a photo, send. It appears
+   in the review list and as an attachment on the location's task.
+6. **Waiting for the location → Remind:** the contact page with call, SMS, WhatsApp and email.
+7. Open the demo release issue (**Rollout of …** at the top of the dashboard) and its
+   **Wavefront rollout** panel.
+8. **Rovo:** open Rovo chat, choose **Wavefront Analyst**, ask "How is the current rollout going?
+   What should we fix first?" The agent appears where Rovo is enabled on the site; everything else works without it.
+9. **New campaign** runs the same flow on your own locations (`Name; Region; phone and/or email`).
+
+**Run re-audit now** runs the daily job immediately; it only picks re-audits already due
+(7 days after acceptance), so on a fresh install it usually reports 0.
+**Remove demo** hides demo campaigns from the app; Jira issues stay and can be deleted by
+searching for the `wavefront` label.

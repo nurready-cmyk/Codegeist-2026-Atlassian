@@ -1,4 +1,5 @@
 import api, { route } from '@forge/api';
+import { withRetry } from './retry.js';
 
 /**
  * Проверки прав. Все изменения в Jira идут asApp, поэтому это единственный барьер.
@@ -7,7 +8,7 @@ import api, { route } from '@forge/api';
  * (NeedsAuthenticationError) не перехватываем: Forge по ней показывает запрос доступа.
  */
 async function myPermissions(path) {
-  const res = await api.asUser().requestJira(path);
+  const res = await withRetry(() => api.asUser().requestJira(path));
   if (!res.ok) return {};
   const { permissions = {} } = await res.json();
   return permissions;

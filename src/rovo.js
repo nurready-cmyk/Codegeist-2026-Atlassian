@@ -1,5 +1,6 @@
-import { campaignOverview, visibleCampaigns } from './overview.js';
-import { causeLabel } from './i18n.js';
+import { campaignOverview, visibleCampaigns, inChunks } from './overview.js';
+import { get } from './store.js';
+import { causeLabel, pickLang } from './i18n.js';
 import { isVerified } from './campaign.js';
 
 /**
@@ -15,17 +16,37 @@ async function summarize(campaign, topN = 0) {
     .sort((x, y) => y.exposure.high - x.exposure.high)
     .slice(0, topN)
     .map(({ a, loc, exposure }) => ({
-      location: loc.name, status: a.status, cause: causeLabel('en', a.causeCode), issueKey: a.issueKey,
+      location: loc.name, status: a.status, cause: causeLabel(pickLang(campaign.lang), a.causeCode), issueKey: a.issueKey,
       exposureDays: exposure.days, exposureLow: exposure.low, exposureHigh: exposure.high,
     }));
+  const clusters = (await inChunks(o.hqClusters, async (c) => ({
+    cause: causeLabel(pickLang(campaign.lang), c.code), affectedLocations: c.count, locations: c.locations,
+    hqTaskKey: (await get(`hqtask:${campaign.id}:${c.code}`)) || null,
+  }))).sort((x, y) => y.affectedLocations - x.affectedLocations);
+  const names = (status) => o.points.filter(({ a }) => a.status === status).map(({ loc }) => loc.name).slice(0, 20);
+  const waitingForReview = names('submitted');
+  const silentLocations = names('assigned');
   return {
     campaignId: campaign.id, name: campaign.name, deadline: campaign.deadline, epicKey: campaign.epicKey, shippedIssueKey: campaign.sourceIssueKey || null,
     currency: campaign.currency, verifiedExecutionRate: o.ver, counts: o.counts,
-    systemicHqFailures: o.hqClusters.map((c) => ({ cause: causeLabel('en', c.code), affectedLocations: c.count, locations: c.locations })),
+    nextStep: nextStep(clusters, waitingForReview, silentLocations, o.counts),
+    systemicHqFailures: clusters,
+    waitingForReview,
+    silentLocations,
     spotReaudit: { ...o.spotReaudit, note: 'Actual results of a random sample from the last 14 days. Do not extrapolate to the whole network.' },
     exposureNote: 'Estimated exposure, not actual loss: days overdue × expected effect per day.',
     ...(topN ? { fixFirstQueue: queue } : {}),
   };
+}
+
+/** The same first action the dashboard shows on top, so the agent and the page agree. */
+function nextStep(clusters, review, silent, counts) {
+  const top = clusters[0];
+  if (top) return `Unblock "${top.cause}" (${top.affectedLocations} location(s))${top.hqTaskKey ? ` via HQ task ${top.hqTaskKey}` : ''}.`;
+  if (review.length) return `Review ${review.length} proof(s) in Apps → Wavefront.`;
+  if (silent.length) return `Remind ${silent.length} location(s) that have not sent proof.`;
+  if (counts.reauditOpen) return `Close ${counts.reauditOpen} open re-audit(s).`;
+  return 'Nothing to do: every location is verified.';
 }
 
 export async function listCampaigns() {

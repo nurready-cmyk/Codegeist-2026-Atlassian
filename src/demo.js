@@ -7,8 +7,8 @@ import { DEMO_PHOTO_BASE64 } from './demoPhoto.js';
 /**
  * Demo data creates real Jira work (epic, tasks, HQ blockers, one open re-audit, sample photos).
  * Split into start → add batches → finish so that no single call runs long.
- * Mix: 3 verified, 1 re-audit passed, 1 failed, 1 open, 3 submitted with the same HQ cause,
- * 1 missing materials, 1 location-side cause, 1 rejected.
+ * Mix: 2 verified, 1 silent, 1 re-audit passed, 1 failed, 1 open, 2 submitted with the same HQ cause,
+ * 1 submitted as done with a reused photo, 1 missing materials, 1 location-side cause, 1 rejected.
  */
 const TEXT = {
   en: {
@@ -27,6 +27,14 @@ const TEXT = {
     streets: ['Абай 12', 'Достык 5', 'Сейфуллина 34', 'Толе би 89', 'Жибек Жолы 51', 'Розыбакиева 103', 'Мангилик Ел 20', 'Кабанбай 17', 'Туран 8', 'Пушкина 9', 'Гагарина 26', 'Назарбаева 3'],
     pos: 'Обновление кассы так и не пришло', materials: 'Нет сиропов и стаканов', overload: 'Не хватает людей в смене', blurry: 'Фото нечитаемое — отправьте повторно',
   },
+  es: {
+    release: 'DEMO: Lanzamiento - actualización de caja con precios del menú de invierno',
+    name: 'DEMO: Nuevo menú de invierno', currency: 'EUR', low: 15, high: 30,
+    reqs: ['El nuevo menú está expuesto en el mostrador', 'Los precios están actualizados en la caja', 'Los baristas conocen las nuevas bebidas'],
+    cities: ['Madrid', 'Barcelona', 'Valencia', 'Sevilla', 'Bilbao'],
+    streets: ['Gran Vía 12', 'Alcalá 5', 'Serrano 34', 'Princesa 89', 'Atocha 51', 'Fuencarral 103', 'Diagonal 20', 'Aribau 17', 'Colón 8', 'Sierpes 9', 'Ercilla 26', 'Mayor 3'],
+    pos: 'La actualización de la caja nunca llegó', materials: 'No hay siropes ni vasos', overload: 'Falta personal en el turno', blurry: 'La foto no se ve bien, envíela de nuevo',
+  },
 };
 const CITY_OF = [0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 3, 4];
 
@@ -37,7 +45,9 @@ export async function startDemo(projectKey, lang) {
   const locationIds = [];
   for (let i = 0; i < x.streets.length; i++) {
     const id = `demo_${L}_${i}`;
-    await set(`location:${id}`, { id, name: x.streets[i], region: x.cities[CITY_OF[i]], contact: '', demo: true });
+    // Fictional contacts: 555-01xx numbers are reserved for examples, example.com never delivers mail.
+    const contact = `+1 202 555 01${String(i + 1).padStart(2, '0')}, store${i + 1}@example.com`;
+    await set(`location:${id}`, { id, name: x.streets[i], region: x.cities[CITY_OF[i]], contact, demo: true });
     await pushIndex('locations:index', id);
     locationIds.push(id);
   }
@@ -86,27 +96,29 @@ export async function finishDemo(campaignId) {
     await set(`reaudit:due:${day}`, due);
     return day;
   };
-  const verified = (status) => ({ status, submittedAt: ago(4), verifiedAt: ago(3), verifiedBy: 'demo' });
+  // Different days, so the demo wave has rings.
+  const verified = (status, days) => ({ status, submittedAt: ago(days + 1), verifiedAt: ago(days), verifiedBy: 'demo' });
 
-  for (const i of [0, 1, 2]) await apply(i, verified('verified'));
+  await set(`reference:${campaignId}`, DEMO_PHOTO_BASE64);
+  for (const [i, days] of [[0, 4], [1, 3]]) await apply(i, verified('verified', days)); // location 2 stays silent
   for (const [i, outcome, days] of [[3, 'passed', 2], [4, 'failed', 1]]) {
-    const { aKey } = await apply(i, verified(`reaudit_${outcome}`));
+    const { aKey } = await apply(i, verified(`reaudit_${outcome}`, days + 2));
     await reauditRecord(aKey, now - days * 864e5, { scheduledFor: ago(days), status: 'closed', outcome, checkedAt: ago(days), resultIssueKey: null });
   }
   {
-    const { a, aKey } = await apply(5, verified('reaudit_pending'));
+    const { a, aKey } = await apply(5, verified('reaudit_pending', 3));
     const issueKey = await createIssue(campaign.projectKey, `[${t(campaign.lang, 'j_reaudit')}] ${x.streets[5]} — "${campaign.name}"`, t(campaign.lang, 'j_reaudit_body'), ['wavefront-reaudit', `campaign-${campaignId}`]);
     await linkIssues(issueKey, a.issueKey, 'Relates');
     const day = await reauditRecord(aKey, now, { scheduledFor: ago(0), status: 'created', outcome: null, resultIssueKey: issueKey });
     await set(`reauditOpen:${aKey}`, day);
   }
   const submissions = [
-    [6, 'pos_not_updated', x.pos], [7, 'pos_not_updated', ''], [8, 'pos_not_updated', ''],
+    [6, 'pos_not_updated', x.pos], [7, 'pos_not_updated', ''], [8, '', ''], // 8: all done, nothing but the photo to judge
     [9, 'no_materials', x.materials], [10, 'store_overload', x.overload],
   ];
   for (const [i, causeCode, comment] of submissions) {
-    const { a, record } = await apply(i, { status: 'submitted', causeCode, submittedAt: ago(1) }, { causeCode, comment });
-    await routeCause(campaign, a, record);
+    const { a, record } = await apply(i, { status: 'submitted', causeCode: causeCode || null, submittedAt: ago(1) }, { causeCode, comment });
+    if (causeCode) await routeCause(campaign, a, record);
   }
   // One sample warning so the reviewer sees what a reused photo looks like.
   await set(`proof:${key(8)}`, { ...(await get(`proof:${key(8)}`)), duplicateOf: { aKey: key(7), at: ago(1), exact: true } });

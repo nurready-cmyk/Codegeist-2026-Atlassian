@@ -3,14 +3,17 @@ import { webTrigger } from '@forge/api';
 import { get, set, logEvent, assignKey } from './store.js';
 import {
   createCampaignRecord, addLocationsBatch, isHQCause, isVerified, importLocationsFlow,
-  issueToken, revokeToken, setSourceIssue, canSubmitProof, BATCH_SIZE,
+  issueToken, revokeToken, setSourceIssue, canSubmitProof, parseContact, LIMITS, BATCH_SIZE,
 } from './campaign.js';
 import { campaignOverview, inChunks, visibleCampaigns } from './overview.js';
 import { scheduleReaudit, processDueReaudits, closeReaudit } from './reaudit.js';
 import { addComment, readAttachment, canSeeIssue } from './jira.js';
 import { startDemo, finishDemo, resetDemoFlow } from './demo.js';
 import { isJiraAdmin, projectAccess, requireJiraAdmin, requireProjectAdmin } from './authz.js';
+import { isValidImage } from './validate.js';
 import { t } from './i18n.js';
+
+const CONTACT_PAGE_MS = 15 * 60 * 1000;
 
 // CJS package: under strict ESM the default import is module.exports and the class is in .default.
 const Resolver = ResolverModule.default ?? ResolverModule;
@@ -40,12 +43,23 @@ async function loadAssignmentAsAdmin(aKey) {
 
 /* ---------- Lists ---------- */
 
-resolver.define('getBootstrap', async () => {
-  const campaigns = (await visibleCampaigns()).map((v) => v.campaign);
-  const locations = (await inChunks(await get('locations:index', []), (id) => get(`location:${id}`)))
-    .filter(Boolean)
-    .map(({ id, name, region, demo }) => ({ id, name, region, demo: Boolean(demo) })); // contacts stay on the server
-  return { campaigns, locations, isAdmin: await isJiraAdmin(), batchSize: BATCH_SIZE };
+/**
+ * Everything the page needs to open, in one round trip: campaigns, locations and the dashboard
+ * of the campaign to show (the one asked for, else the newest).
+ */
+resolver.define('getBootstrap', async ({ payload } = {}) => {
+  const visible = await visibleCampaigns();
+  const shown = visible.find((v) => v.campaign.id === payload?.campaignId) || visible.at(-1);
+  const [locations, isAdmin, dashboard] = await Promise.all([
+    inChunks(await get('locations:index', []), (id) => get(`location:${id}`)),
+    isJiraAdmin(),
+    shown ? buildDashboard(shown.campaign, shown) : null,
+  ]);
+  return {
+    campaigns: visible.map((v) => v.campaign),
+    locations: locations.filter(Boolean).map(({ id, name, region, demo }) => ({ id, name, region, demo: Boolean(demo) })), // contacts stay on the server
+    isAdmin, batchSize: BATCH_SIZE, dashboard,
+  };
 });
 
 resolver.define('importLocations', async ({ payload }) => {
@@ -61,7 +75,11 @@ resolver.define('createCampaign', async ({ payload }) => {
   await requireProjectAdmin(projectKey);
   const requirements = String(requirementsText || '').split('\n').map((l) => l.trim()).filter(Boolean).map((label) => ({ label }));
   if (!String(name || '').trim()) throw new Error('Enter the campaign name.');
+  if (String(name).trim().length > LIMITS.name) throw new Error(`The campaign name is longer than ${LIMITS.name} characters.`);
+  if (requirements.length > LIMITS.requirements) throw new Error(`Use at most ${LIMITS.requirements} requirements.`);
+  if (requirements.some((r) => r.label.length > LIMITS.requirement)) throw new Error(`Each requirement must be at most ${LIMITS.requirement} characters.`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline || '')) throw new Error('Choose the deadline.');
+  if ([upliftLow, upliftHigh].some((v) => v && !(Number(v) >= 0 && Number(v) < Infinity))) throw new Error('The effect per day must be a number, zero or more.');
   if (Number(upliftLow) > Number(upliftHigh)) throw new Error('The low estimate is larger than the high estimate.');
   if (sourceIssueKey && !(/^[A-Z][A-Z0-9_]*-\d+$/.test(sourceIssueKey) && (await canSeeIssue(sourceIssueKey)))) {
     throw new Error(`Issue ${sourceIssueKey} was not found or you have no access to it.`);
@@ -80,34 +98,35 @@ resolver.define('addCampaignLocations', async ({ payload }) => {
 
 /* ---------- Dashboard ---------- */
 
-function waNumber(contact) {
-  const digits = String(contact || '').replace(/\D/g, '');
-  return digits.length >= 10 && digits.length <= 15 ? digits : '';
-}
-
 resolver.define('getDashboard', async ({ payload }) => {
   const campaign = await loadCampaign(payload.campaignId);
-  const { canView, canManage } = await projectAccess(campaign.projectKey);
-  if (!canView) throw new Error('Not allowed: you have no access to the campaign project.');
-  const overview = await campaignOverview(campaign);
+  const access = await projectAccess(campaign.projectKey);
+  if (!access.canView) throw new Error('Not allowed: you have no access to the campaign project.');
+  return buildDashboard(campaign, access);
+});
 
-  // The app asks Forge for the form address itself: a judge's site has no CLI access.
-  let base = '';
-  let linkError = false;
-  if (canManage) {
-    try {
-      base = await webTrigger.getUrl('proof');
-    } catch (e) {
-      console.error('web trigger url failed', e);
-      linkError = true;
-    }
+/** The form address comes from Forge itself (a judge's site has no CLI access); '' with linkError if Forge fails. */
+async function formBase() {
+  try {
+    return { base: await webTrigger.getUrl('proof'), linkError: false };
+  } catch (e) {
+    console.error('web trigger url failed', e);
+    return { base: '', linkError: true };
   }
+}
+
+async function buildDashboard(campaign, { canManage }) {
+  // The two slow reads do not depend on each other.
+  const [overview, { base, linkError }] = await Promise.all([
+    campaignOverview(campaign),
+    canManage ? formBase() : { base: '', linkError: false },
+  ]);
 
   const points = await inChunks(overview.points, async ({ aKey, a, loc, exposure }) => {
     const point = {
       aKey, location: loc.name, region: loc.region, status: a.status, causeCode: a.causeCode,
       causeHQ: a.causeCode ? isHQCause(a.causeCode) : null, exposure, issueKey: a.issueKey,
-      waitingForLocation: canSubmitProof(a.status), remindedAt: a.remindedAt || null,
+      waitingForLocation: canSubmitProof(a.status), remindedAt: a.remindedAt || null, verifiedAt: a.verifiedAt || null,
     };
     if (!canManage) return point;
     // A link is the right to submit for the location, and the contact is personal data: admins only.
@@ -117,7 +136,7 @@ resolver.define('getDashboard', async ({ payload }) => {
       point.linkState = !record.active ? 'revoked' : new Date(record.expiresAt) < new Date() ? 'expired' : 'active';
       if (base && point.linkState === 'active') {
         point.proofUrl = `${base}?token=${token}`;
-        point.waNumber = waNumber(loc.contact);
+        Object.assign(point, parseContact(loc.contact));
       }
     }
     return point;
@@ -129,13 +148,37 @@ resolver.define('getDashboard', async ({ payload }) => {
     campaign: {
       id: campaign.id, name: campaign.name, deadline: campaign.deadline, epicKey: campaign.epicKey,
       currency: campaign.currency, lang: campaign.lang, demo: campaign.demo, sourceIssueKey: campaign.sourceIssueKey || '',
+      hasReference: Boolean(await get(`reference:${campaign.id}`)),
     },
     kpi: { ...overview.counts, ver: overview.ver, systemicHqCauses: overview.hqClusters.length },
-    hqClusters: overview.hqClusters,
+    hqClusters: await inChunks(overview.hqClusters, async (c) => ({ ...c, taskKey: (await get(`hqtask:${campaign.id}:${c.code}`)) || '' })),
     points,
     queue: points.filter((p) => !isVerified(p.status)).sort((x, y) => y.exposure.high - x.exposure.high),
     trust: overview.spotReaudit,
   };
+}
+
+/* ---------- Reference photo ---------- */
+
+// "This is what done looks like": head office's own sample, shown on the location's form and next to each proof.
+const REFERENCE_LIMIT = 200_000; // base64 characters; a KVS value holds a little more
+
+resolver.define('setReference', async ({ payload }) => {
+  const campaign = await loadCampaign(payload.campaignId);
+  await requireProjectAdmin(campaign.projectKey);
+  const photo = String(payload.photoBase64 || '');
+  if (photo.length > REFERENCE_LIMIT) throw new Error('The picture is too large.');
+  if (photo && !isValidImage(Buffer.from(photo, 'base64'))) throw new Error('This file is not a JPEG or PNG picture.');
+  await set(`reference:${campaign.id}`, photo);
+  return { ok: true };
+});
+
+resolver.define('getReference', async ({ payload }) => {
+  const campaign = await loadCampaign(payload.campaignId);
+  const { canView } = await projectAccess(campaign.projectKey);
+  if (!canView) throw new Error('Not allowed: you have no access to the campaign project.');
+  const photo = await get(`reference:${campaign.id}`);
+  return { photo: photo ? `data:image/${photo.startsWith('iVBOR') ? 'png' : 'jpeg'};base64,${photo}` : '' };
 });
 
 /* ---------- Review ---------- */
@@ -223,6 +266,25 @@ resolver.define('reissueLink', async ({ payload, context }) => {
 });
 
 /** Records that HQ reminded the location; the message itself is sent by the person from WhatsApp. */
+/**
+ * A short-lived page to call, text or email one location. The contact never goes into the URL:
+ * the page reads it on the server by a random key that expires in 15 minutes. Admins only.
+ */
+resolver.define('contactLink', async ({ payload, context }) => {
+  const { assignment } = await loadAssignmentAsAdmin(payload.aKey);
+  if (payload.remind && canSubmitProof(assignment.status)) {
+    assignment.remindedAt = new Date().toISOString();
+    await set(payload.aKey, assignment);
+    await logEvent(payload.aKey, 'reminded', { by: context?.accountId });
+  }
+  const key = crypto.randomUUID().replaceAll('-', '');
+  await set(`contact:${key}`, {
+    aKey: payload.aKey, remind: Boolean(payload.remind), lang: String(payload.lang || ''),
+    expiresAt: new Date(Date.now() + CONTACT_PAGE_MS).toISOString(),
+  });
+  return { url: `${await webTrigger.getUrl('proof')}?contact=${key}` };
+});
+
 resolver.define('markReminded', async ({ payload, context }) => {
   const { assignment } = await loadAssignmentAsAdmin(payload.aKey);
   if (!canSubmitProof(assignment.status)) throw new Error('Nothing is expected from this location.');
