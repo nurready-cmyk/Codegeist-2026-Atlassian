@@ -133,6 +133,7 @@ Necesitas un sitio de Jira Cloud donde seas administrador de Jira y cualquier pr
    haz una foto. Aparece en la lista de revisión y como adjunto en la tarea del local.
 6. **Pregunta a Rovo:** abre el chat de Rovo, elige **Wavefront Analyst** y pregunta
    *"¿Cómo va la campaña actual? ¿Qué arreglamos primero?"*
+   (El agente aparece donde Rovo está activado en el sitio. Todo lo demás funciona sin él.)
 7. **Tu propia red:** pulsa **Nueva campaña** e importa tus locales como
    `Nombre; Región; teléfono y/o email` (el contacto es opcional).
 

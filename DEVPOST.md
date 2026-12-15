@@ -139,6 +139,9 @@ A Forge app (manifest with `jira:globalPage`, `jira:issueContext`, `webtrigger`,
 
 ## Installation and testing instructions (for judges)
 
+**Fastest path (about 2 minutes):** install from the link, open **Apps → Wavefront**, type your project
+key, press **Load demo data**. Everything below is optional exploring.
+
 Requirements: a Jira Cloud site where you are a Jira administrator, and any Jira project (a new
 Kanban or Scrum project works; the app finds issue types by level, so a site in any language works).
 
@@ -154,7 +157,7 @@ Kanban or Scrum project works; the app finds issue types by level, so a site in 
 7. Open the demo release issue (**Rollout of …** at the top of the dashboard) and its
    **Wavefront rollout** panel.
 8. **Rovo:** open Rovo chat, choose **Wavefront Analyst**, ask "How is the current rollout going?
-   What should we fix first?"
+   What should we fix first?" The agent appears where Rovo is enabled on the site; everything else works without it.
 9. **New campaign** runs the same flow on your own locations (`Name; Region; phone and/or email`).
 
 **Run re-audit now** runs the daily job immediately; it only picks re-audits already due

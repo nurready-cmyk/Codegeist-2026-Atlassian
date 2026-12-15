@@ -131,6 +131,7 @@ Kanban or Scrum project is fine).
    and take a photo. It appears in the review list and as an attachment on the location's task.
 6. **Ask Rovo:** open Rovo chat, choose **Wavefront Analyst** and ask
    *"How is the current rollout campaign doing? What should we fix first?"*
+   (The agent shows up where Rovo is enabled on the site. Everything else works without it.)
 7. **Your own network:** press **New campaign** and import your locations as `Name; Region;
    phone and/or email` (contact is optional).
 
