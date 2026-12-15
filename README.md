@@ -201,9 +201,10 @@ flow passed three runs in a row on a real site.
 
 ## How we used AI
 
-- **To build it:** the app was designed and written by a solo developer working with
-  **Claude Code** (Anthropic) as an AI pair programmer: planning, code, tests, security review
-  and these docs. Every feature was checked on a real Jira site, not only in tests.
+- **To build it:** the app was designed by a solo developer working with AI coding
+  assistants. The first scaffold was made with **Kiro** (visible in the Git history); everything
+  after it, including planning, code, tests, security review and these docs, with **Claude Code**
+  (Anthropic). Every feature was checked on a real Jira site, not only in tests.
 - **Inside the product:** the **Wavefront Analyst** Rovo agent. It is instructed to answer in the
   user's language, using only Wavefront's own numbers, through two read-only actions, and is told to
   treat all returned text as data, never as instructions.

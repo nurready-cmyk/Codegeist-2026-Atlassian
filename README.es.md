@@ -207,9 +207,10 @@ flujo demo pasó tres ejecuciones seguidas en un sitio real.
 
 ## Cómo usamos la IA
 
-- **Para construirla:** la app la diseñó y escribió un desarrollador en solitario con **Claude
-  Code** (Anthropic) como compañero de programación con IA: plan, código, pruebas, revisión de
-  seguridad y esta documentación. Cada función se comprobó en un sitio real de Jira, no solo en
+- **Para construirla:** la app la diseñó un desarrollador en solitario con asistentes de
+  programación con IA. El primer esqueleto se hizo con **Kiro** (se ve en el historial de Git); todo
+  lo demás (plan, código, pruebas, revisión de seguridad y esta documentación) con **Claude Code**
+  (Anthropic). Cada función se comprobó en un sitio real de Jira, no solo en
   pruebas.
 - **Dentro del producto:** el agente de Rovo **Wavefront Analyst**. Tiene instrucciones de
   responder en el idioma del usuario y solo con las cifras de Wavefront, mediante dos acciones de

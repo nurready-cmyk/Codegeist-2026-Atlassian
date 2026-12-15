@@ -75,8 +75,8 @@ Wavefront turns a head-office decision into Jira work that every location must *
 - Jira REST API v3: writes as the app with three scopes (`read:jira-work`, `write:jira-work`,
   `storage:app`); permission checks and photo reads as the user, failing closed.
 - 38 automated tests with an in-memory fake of Forge and Jira, run in GitHub Actions.
-- Built by a solo developer with **Claude Code** as an AI pair programmer, and checked on a real
-  Jira site at every step.
+- Designed by a solo developer with AI coding assistants: the first scaffold with **Kiro**, everything
+  after it with **Claude Code**. Checked on a real Jira site at every step.
 
 ## Challenges we ran into
 
