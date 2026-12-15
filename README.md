@@ -16,7 +16,7 @@ Atlassian Codegeist 2026 · Specialized Industries (retail and hospitality netwo
 | **For** | Chains of stores, coffee shops, restaurants, pharmacies, bank branches, service points |
 | **Works in** | Jira Cloud. Store staff need **no Jira account, no app and no training**: one link, one phone |
 | **Try it** | [Install link](#try-it-in-5-minutes) → **Load demo data** → a full rollout in under a minute |
-| **Status** | Working app on Atlassian Forge, deployed to production, 40 automated tests |
+| **Status** | Working app on Atlassian Forge, deployed to production, 43 automated tests |
 
 ![Wavefront dashboard: 5 of 12 locations made it, the next step, and the estimated cost of the delay](docs/screenshots/1-dashboard.png)
 
@@ -93,16 +93,44 @@ not just acknowledge.
   per cause, so the fix happens once instead of being explained twelve times.
 - **The cost of delay is visible.** Days overdue × the effect per day that head office entered.
   Always shown as a range and always labelled as an estimate, never as an actual loss.
-- **"Shipped" is linked to "delivered".** Link a campaign to the Jira issue that shipped the
-  change (a release, a price update). That issue shows how many locations it actually reached.
-- **A Rovo agent that knows the rollout.** Read-only, permission-checked, and it gives the same
-  next step as the dashboard.
+- **"Done" in Jira is checked against reality.** Link a campaign to the Jira issue that shipped
+  the change (a release, a price update). If someone moves that issue to **Done** while locations
+  have not proven it, Wavefront comments on the issue, adds the label `wavefront-not-delivered`
+  and shows a red line on the dashboard and on the issue panel. When the last location is
+  verified, the label goes away. Jira keeps its workflow: Wavefront never blocks or reopens it.
+
+  ![The release issue is Done in Jira, but only 3 of 12 locations have proven it](docs/screenshots/8-done-guard.png)
+
+- **A Rovo agent that knows the rollout, and can act.** It gives the same next step as the
+  dashboard, from two read actions. Its one write action posts the rollout status as a comment
+  on the release issue, so everyone who follows the release sees it. Rovo asks the person to
+  confirm first, and the comment is written as that person, so Jira's own permissions apply.
+
+  ![Rovo asks to confirm before the agent posts the status to WV-1](docs/screenshots/9-agent-confirm.png)
 
   ![Wavefront Analyst in Rovo: 5 of 12 verified, the next step and the HQ task to unblock](docs/screenshots/6-rovo-agent.png)
 
 - **Built for real networks.** English, Russian and Spanish interface; campaign text stays in
   the language the locations read; USD, EUR, GBP or KZT; works with Jira sites in any
   language.
+
+### Why not an existing retail-execution tool?
+
+Store-execution suites exist (for example YOOBIC, Zenput by CrunchTime, GoSpotCheck). They are
+good at audits and checklists, but they are separate platforms with their own apps and logins.
+Wavefront is built for a different gap: the people who **fix** the blockers (IT, pricing,
+supply, training) already work in Jira, and the release itself is a Jira issue.
+
+| | Separate retail-execution suite | Wavefront |
+|---|---|---|
+| Where head office works | Another platform | Jira, where the fixing teams already are |
+| Store staff | An app or account to roll out | One link on any phone, no account |
+| A blocker from many stores | Reports to read | One Jira task for the owning team |
+| "Done" on the release issue | Not connected | Checked against proven locations |
+| Asking "what should we fix first?" | Dashboards | Rovo agent with the same numbers |
+
+Wavefront does not try to replace a full audit suite. It closes the gap between "shipped in
+Jira" and "delivered on the shop floor".
 
 ### Why this matters to a business
 
@@ -129,10 +157,13 @@ Kanban or Scrum project is fine).
 4. **Unblock:** in **Do today**, press **Open HQ task**: one Jira task per systemic cause.
 5. **Be the location:** in **Location links**, open a link on your phone, tick the checklist
    and take a photo. It appears in the review list and as an attachment on the location's task.
-6. **Ask Rovo:** open Rovo chat, choose **Wavefront Analyst** and ask
+6. **Check "Done":** open the release issue (**Rollout of …** at the top of the dashboard) and
+   move it to **Done**. Within seconds it gets a Wavefront comment and the `wavefront-not-delivered`
+   label. Move it back to clear it.
+7. **Ask Rovo:** open Rovo chat, choose **Wavefront Analyst** and ask
    *"How is the current rollout campaign doing? What should we fix first?"*
    (The agent shows up where Rovo is enabled on the site. Everything else works without it.)
-7. **Your own network:** press **New campaign** and import your locations as `Name; Region;
+8. **Your own network:** press **New campaign** and import your locations as `Name; Region;
    phone and/or email` (contact is optional).
 
 **Run re-audit now** runs the same job as the daily schedule. It picks only re-audits that are
@@ -150,7 +181,7 @@ flowchart LR
   WT <--> KVS
   WT -->|photo as attachment| JIRA
   SCH["Daily schedule"] -->|re-audit sample| KVS
-  ROVO["Rovo: Wavefront Analyst"] -->|2 read-only actions| R
+  ROVO["Rovo: Wavefront Analyst"] -->|2 read actions + 1 confirmed write| R
   ISSUE["Issue that shipped<br/>the change"] -->|panel: how far it got| UI
 ```
 
@@ -166,8 +197,9 @@ flowchart LR
 | Public proof form and contact page | Forge web trigger with server-rendered HTML |
 | Data | Forge KVS + Jira REST API v3 |
 | Scheduling | Forge scheduled trigger (daily re-audit) |
-| AI | Rovo agent with 2 actions sharing the dashboard's calculation code |
-| Tests | `node --test`, 40 tests with an in-memory fake of Forge and Jira; GitHub Actions CI |
+| AI | Rovo agent: 2 read actions sharing the dashboard's calculation code, 1 confirmed write action |
+| Events | Forge trigger on issue updates: the "Done" check |
+| Tests | `node --test`, 43 tests with an in-memory fake of Forge and Jira; GitHub Actions CI |
 
 ## Security and privacy
 
@@ -180,7 +212,8 @@ flowchart LR
   no caching, no indexing.
 - **Contacts never travel in a URL.** The contact page reads them on the server by a key that
   expires in 15 minutes, and only project admins can open it.
-- **The Rovo agent is read-only** and never receives contacts, link tokens or comments.
+- **The Rovo agent only reads, except one confirmed action** (posting a status comment as the
+  user). It never receives contacts, link tokens or comments.
 - **Photos stay in your Jira** as attachments, read back with the viewer's own permissions.
 
 Details: [SECURITY.md](SECURITY.md) · [PRIVACY.md](PRIVACY.md)
@@ -206,9 +239,10 @@ flow passed three runs in a row on a real site.
   assistants. The first scaffold was made with **Kiro** (visible in the Git history); everything
   after it, including planning, code, tests, security review and these docs, with **Claude Code**
   (Anthropic). Every feature was checked on a real Jira site, not only in tests.
-- **Inside the product:** the **Wavefront Analyst** Rovo agent. It is instructed to answer in the
-  user's language, using only Wavefront's own numbers, through two read-only actions, and is told to
-  treat all returned text as data, never as instructions.
+- **Inside the product:** the **Wavefront Analyst** Rovo agent. It answers in the user's
+  language using only Wavefront's own numbers (two read actions), can post the status to the
+  release issue after the user confirms, and treats all returned text as data, never as
+  instructions.
 - **What we chose not to do:** no AI decides whether a proof is accepted. A person does. The
   reused-photo check is a deterministic fingerprint, not a model.
 
