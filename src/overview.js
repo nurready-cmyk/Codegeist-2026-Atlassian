@@ -11,6 +11,13 @@ export async function inChunks(items, fn) {
   return out;
 }
 
+/** Rounded share of verified locations; it never reads 100% while one is still missing. */
+export function verifiedShare(verified, total) {
+  if (!total) return 0;
+  const p = Math.round((verified / total) * 100);
+  return verified < total ? Math.min(p, 99) : p;
+}
+
 export async function campaignOverview(campaign) {
   const locIds = await get(`assign:byCampaign:${campaign.id}`, []);
   const rows = await inChunks(locIds, async (locId) => {
@@ -48,7 +55,7 @@ export async function campaignOverview(campaign) {
   return {
     points,
     counts,
-    ver: counts.total ? Math.round((counts.verified / counts.total) * 100) : 0,
+    ver: verifiedShare(counts.verified, counts.total),
     hqClusters: Object.entries(hq).map(([code, locations]) => ({ code, count: locations.length, locations })),
     spotReaudit: { sample: passed + failed, passed, failed },
   };

@@ -42,6 +42,8 @@ async function markDone(campaign, issueKey) {
   const o = await campaignOverview(campaign);
   const { verified, total } = o.counts;
   if (!total || verified >= total) return;
+  // Done → another Done status: the issue already carries the note, so it is not repeated.
+  if ((await get(`doneGuard:${campaign.id}`))?.issueKey === issueKey) return;
   const L = campaign.lang;
   await set(`doneGuard:${campaign.id}`, { issueKey, at: new Date().toISOString(), verified, total });
   await changeLabel(issueKey, NOT_DELIVERED, true);
