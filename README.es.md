@@ -101,7 +101,7 @@ Wavefront convierte una decisión de la oficina central en trabajo de Jira que c
   Cuando se verifica el último local, la etiqueta desaparece. Jira conserva su flujo: Wavefront
   nunca lo bloquea ni lo reabre.
 
-  ![La incidencia del release está en Hecho, pero solo 3 de 12 locales lo han demostrado](docs/screenshots/8-done-guard.png)
+  ![La incidencia del release está en Hecho, pero solo 4 de 12 locales lo han demostrado](docs/screenshots/8-done-guard.png)
 
 - **Un agente de Rovo que conoce el despliegue y puede actuar.** Da el mismo siguiente paso
   que el panel, con dos acciones de lectura. Su única acción de escritura publica el estado del
