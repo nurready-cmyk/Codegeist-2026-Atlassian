@@ -16,7 +16,7 @@ Atlassian Codegeist 2026 · Specialized Industries (cadenas de retail y hosteler
 | **Para** | Cadenas de tiendas, cafeterías, restaurantes, farmacias, sucursales bancarias, puntos de servicio |
 | **Funciona en** | Jira Cloud. El personal de los locales **no necesita cuenta de Jira, ni app, ni formación**: un enlace, un teléfono |
 | **Pruébalo** | [Enlace de instalación](#pruébalo-en-5-minutos) → **Cargar datos de demostración** → un despliegue completo en menos de un minuto |
-| **Estado** | App funcionando en Atlassian Forge, desplegada en producción, 53 pruebas automáticas |
+| **Estado** | App funcionando en Atlassian Forge, desplegada en producción, 55 pruebas automáticas |
 
 ![Panel de Wavefront: 5 de 12 locales lo lograron, el siguiente paso y el coste estimado del retraso](docs/screenshots/1-dashboard.png)
 
@@ -202,7 +202,7 @@ flowchart LR
 | Datos | Forge KVS + Jira REST API v3 |
 | Programación | Forge scheduled trigger (re-auditoría diaria) |
 | IA | Agente de Rovo con 2 acciones que comparten el código de cálculo del panel |
-| Pruebas | `node --test`, 53 pruebas con una simulación en memoria de Forge y Jira; CI en GitHub Actions |
+| Pruebas | `node --test`, 55 pruebas con una simulación en memoria de Forge y Jira; CI en GitHub Actions |
 
 ## Seguridad y privacidad
 
