@@ -140,3 +140,11 @@ test('UX: location-facing pages use drawn icons, not emoji', async () => {
     assert.match(html, /<svg[^>]*aria-hidden="true"/);
   }
 });
+test('UX: the due date on the phone form is written the local way', async () => {
+  const { renderProofPage } = await import('../src/proofPage.js');
+  const page = (lang) => renderProofPage({ lang, token: 'abc', campaign: { name: 'X', deadline: '2026-12-20', requirements: [] }, location: { name: 'L' } });
+  assert.match(page('en'), /December 20, 2026/);
+  assert.match(page('ru'), /20 декабря 2026/);
+  assert.match(page('es'), /20 de diciembre de 2026/);
+  assert.match(renderProofPage({ lang: 'en', token: 'abc', campaign: { name: 'X', deadline: 'soon', requirements: [] }, location: { name: 'L' } }), /soon/);
+});
