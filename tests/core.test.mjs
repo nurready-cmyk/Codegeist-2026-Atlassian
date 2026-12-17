@@ -148,3 +148,14 @@ test('UX: the due date on the phone form is written the local way', async () => 
   assert.match(page('es'), /20 de diciembre de 2026/);
   assert.match(renderProofPage({ lang: 'en', token: 'abc', campaign: { name: 'X', deadline: 'soon', requirements: [] }, location: { name: 'L' } }), /soon/);
 });
+test('MCP: only the two read tools are open to other AI clients, never the write action', async () => {
+  const { readFileSync } = await import('node:fs');
+  const manifest = readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8');
+  const block = manifest.match(/^  rovo:mcp:\n([\s\S]*?)(?=^  \S)/m);
+  assert.ok(block, 'manifest has a rovo:mcp module');
+  const name = block[1].match(/name:\s*(.+)/)[1].trim();
+  assert.ok(name.length <= 30, 'MCP name is at most 30 characters');
+  const tools = [...block[1].matchAll(/^\s+-\s+(wf-[\w-]+)\s*$/gm)].map((m) => m[1]);
+  assert.deepEqual(tools.sort(), ['wf-campaign-detail', 'wf-list-campaigns']);
+  assert.ok(!block[1].includes('wf-post-status'), 'the write action stays agent-only, behind confirmation');
+});
