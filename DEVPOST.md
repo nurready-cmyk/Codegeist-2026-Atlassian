@@ -79,7 +79,7 @@ Wavefront turns a head-office decision into Jira work that every location must *
   agent and the page always give the same next step.
 - Jira REST API v3: writes as the app with three scopes (`read:jira-work`, `write:jira-work`,
   `storage:app`); permission checks and photo reads as the user, failing closed.
-- 55 automated tests with an in-memory fake of Forge and Jira, run in GitHub Actions.
+- 56 automated tests with an in-memory fake of Forge and Jira, run in GitHub Actions.
 - Designed by a solo developer with AI coding assistants: the first scaffold with **Kiro**, everything
   after it with **Claude Code**. Checked on a real Jira site at every step.
 
@@ -131,6 +131,11 @@ agents as tools:
 | Get campaign execution details | GET | one campaign (by name, id, or the key of the Jira issue that shipped the change): next step, systemic HQ failures with their Jira task keys, proofs waiting for review, silent locations, a fix-first queue by estimated exposure, re-audit sample results, and whether the release issue is Done but not delivered |
 | Post rollout status to Jira | CREATE | posts that status as a comment on the campaign's release issue or epic; Rovo shows a confirmation card first, and the comment is written as the user |
 
+The two read actions are also exposed as **MCP tools** (`rovo:mcp`, Preview), so other Rovo agents
+and AI clients that a site admin allows can call them. Each call runs with the caller's own Jira
+permissions. The write action is deliberately not exposed over MCP: posting to Jira stays inside
+the agent, behind the user's confirmation.
+
 - **Same answer as the dashboard.** The actions call the same calculation code as the page, so the
   agent's "next step" is the dashboard's next step.
 - **Safe by design.** Two read actions and one write action that Rovo confirms with the user
@@ -145,7 +150,7 @@ agents as tools:
 ## How it meets the technology requirement
 
 A Forge app (manifest with `jira:globalPage`, `jira:issueContext`, `webtrigger`,
-`scheduledTrigger`, `trigger` (issue updates), `rovo:agent`, `action`, `function` modules) that integrates with **Jira**
+`scheduledTrigger`, `trigger` (issue updates), `rovo:agent`, `rovo:mcp`, `action`, `function` modules) that integrates with **Jira**
 (issues, epics, comments, attachments, issue links, permissions via REST API v3) and **Rovo**
 (agent and actions). No external hosts are declared; all data stays on the Atlassian platform.
 

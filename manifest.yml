@@ -36,6 +36,16 @@ modules:
         - Post the rollout status on the release issue.
       prompt: resource:agent-prompts;analyst-instructions.md
 
+  # MCP (Preview): the two read actions as tools for other AI clients and Rovo agents.
+  # Calls run with the calling user's own Jira permissions. The write action is not exposed:
+  # posting to Jira stays inside the Wavefront agent, behind the user's confirmation.
+  rovo:mcp:
+    - key: wavefront-mcp
+      name: Wavefront rollout status
+      tools:
+        - wf-list-campaigns
+        - wf-campaign-detail
+
   action:
     - key: wf-list-campaigns
       name: List rollout campaigns with status
@@ -131,5 +141,14 @@ permissions:
 
 app:
   id: ari:cloud:ecosystem::app/c85ff784-bb64-4611-bee8-4cab99d72f50
+  # Required with rovo:mcp: how Rovo names and finds the app's tools.
+  rovo:
+    tag: wavefrnt
+    description: "Rollout status of head-office decisions across locations: verified proof, blockers, next step"
+    keywords:
+      - rollout
+      - retail
+      - locations
+      - proof
   runtime:
     name: nodejs24.x
