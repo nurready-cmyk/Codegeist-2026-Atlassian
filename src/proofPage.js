@@ -1,5 +1,5 @@
 import { CAUSE_CODES } from './campaign.js';
-import { t, pickLang, causeLabel, LANGS } from './i18n.js';
+import { t, pickLang, causeLabel, LANGS, longDate } from './i18n.js';
 
 /** Escape user-entered text: campaign, location and requirement names are data, never markup. */
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -57,7 +57,7 @@ export function renderProofPage({ lang = 'en', token = '', campaign, location, a
 ${error ? `<div class="err">${esc(error)}</div>` : already ? `<div class="ok">${T('p_already')}</div>` : `
   <h1>${esc(campaign.name)}</h1>
   ${sentBack === null ? '' : `<div class="err" style="margin:0 0 14px"><b>${T('p_sent_back')}</b>${sentBack ? `<br />${esc(sentBack)}` : ''}</div>`}
-  <div class="sub">${T('p_location')}: <b>${esc(location?.name || '')}</b> · ${T('p_due')}: ${esc(campaign.deadline)}</div>
+  <div class="sub">${T('p_location')}: <b>${esc(location?.name || '')}</b> · ${T('p_due')}: ${esc(longDate(campaign.deadline, L))}</div>
   <form id="f">
     ${/^[A-Za-z0-9+/=]+$/.test(reference) ? `<div class="card"><div class="step">${T('p_reference')}</div><img class="ref" alt="" src="data:image/${reference.startsWith('iVBOR') ? 'png' : 'jpeg'};base64,${reference}" /></div>` : ''}
     <div class="card"><div class="step"><i>1</i>${T('p_done')}</div>${reqs || `<div class="hint">${T('p_no_reqs')}</div>`}</div>
@@ -68,7 +68,7 @@ ${error ? `<div class="err">${esc(error)}</div>` : already ? `<div class="ok">${
     </div>
     <div class="card">
       <div class="step"><i>3</i>${T('p_photo')}</div>
-      <label class="shoot"><input type="file" id="photo" accept="image/*" capture="environment" /><span aria-hidden="true">📷</span> ${T('p_take')}</label>
+      <label class="shoot"><input type="file" id="photo" accept="image/*" capture="environment" /><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg> ${T('p_take')}</label>
       <div class="hint">${T('p_photo_hint')}</div>
       <img id="preview" alt="" style="max-width:100%;border-radius:3px;margin-top:12px;display:none" />
     </div>

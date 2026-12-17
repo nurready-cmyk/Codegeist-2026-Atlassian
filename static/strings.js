@@ -3,7 +3,7 @@ export const UI = {
   en: {
     u_hello: '{v} of {n} locations made it', u_hello_all: 'The decision reached every location', u_hello_next: 'Next step:', u_hello_none: 'Nothing left to do today', u_booting: 'Loading Wavefront…', u_boot_failed: 'Could not load Wavefront.', u_retry: 'Try again', u_reached: 'Reached', u_money: 'Estimated exposure', u_days_left: 'Days left', u_days_over: 'Days overdue', u_today: 'Do today',
     u_wave: 'Rollout wave', u_wave_hint: 'Each dot is a location. Inside the line: proof accepted. Tap a dot.',
-    u_k_submitted: 'waiting for review', u_k_silent: 'no proof yet', u_w_done: 'accepted', u_w_recheck: 'being re-checked', u_w_review: 'to review', u_w_blocked: 'blocked or sent back', u_w_silent: 'silent', u_hq_center: 'HQ',
+    u_k_submitted: 'waiting for review', u_k_silent: 'no proof yet', u_w_done: 'accepted', u_w_recheck: 'being re-checked', u_w_review: 'to review, all done', u_w_blocked: 'problem reported or sent back', u_w_silent: 'silent', u_hq_center: 'HQ',
     u_td_review: 'Proofs to review', u_td_silent: 'Locations that owe a proof', u_td_reaudit: 'Re-checks to close', u_td_none: 'Nothing to do. Every location is accepted.', u_td_open: 'Open HQ task', u_td_show: 'Show',
     u_reference: 'Reference: how it should look', u_ref_add: 'Add reference photo', u_ref_replace: 'Replace', u_ref_none: 'No reference photo yet. Locations and reviewers have nothing to compare with.', u_ref_saved: 'Reference photo saved.', u_ref_bad: 'Could not read this picture.', u_your_proof: 'Proof from the location',
     u_funnel: 'From sent to holding', u_f_assigned: 'Got a link', u_f_responded: 'Responded', u_f_accepted: 'Accepted', u_f_checked: 'Re-checked', u_f_held: 'Still holds',
@@ -30,7 +30,7 @@ export const UI = {
   ru: {
     u_hello: 'Дошло до {v} из {n} точек', u_hello_all: 'Решение дошло до каждой точки', u_hello_next: 'Следующий шаг:', u_hello_none: 'На сегодня всё сделано', u_booting: 'Загружаю Wavefront…', u_boot_failed: 'Не удалось загрузить Wavefront.', u_retry: 'Попробовать снова', u_reached: 'Дошло', u_money: 'Расчётная экспозиция', u_days_left: 'Дней до срока', u_days_over: 'Дней просрочки', u_today: 'Сделать сегодня',
     u_wave: 'Волна внедрения', u_wave_hint: 'Каждый кружок — точка. Внутри границы: фото принято. Нажмите на кружок.',
-    u_k_submitted: 'ждут проверки', u_k_silent: 'без доказательства', u_w_done: 'принято', u_w_recheck: 'перепроверяется', u_w_review: 'на проверке', u_w_blocked: 'мешает причина или возврат', u_w_silent: 'молчат', u_hq_center: 'офис',
+    u_k_submitted: 'ждут проверки', u_k_silent: 'без доказательства', u_w_done: 'принято', u_w_recheck: 'перепроверяется', u_w_review: 'на проверке, всё сделано', u_w_blocked: 'сообщили о проблеме или возврат', u_w_silent: 'молчат', u_hq_center: 'офис',
     u_td_review: 'Фото ждут проверки', u_td_silent: 'Точки не прислали подтверждение', u_td_reaudit: 'Перепроверки не закрыты', u_td_none: 'Делать нечего: все точки приняты.', u_td_open: 'Открыть задачу', u_td_show: 'Показать',
     u_reference: 'Эталон: как должно быть', u_ref_add: 'Добавить эталонное фото', u_ref_replace: 'Заменить', u_ref_none: 'Эталона нет. Точке и проверяющему не с чем сравнить.', u_ref_saved: 'Эталон сохранён.', u_ref_bad: 'Не удалось прочитать картинку.', u_your_proof: 'Фото с точки',
     u_funnel: 'От ссылки до результата', u_f_assigned: 'Получили ссылку', u_f_responded: 'Ответили', u_f_accepted: 'Принято', u_f_checked: 'Перепроверено', u_f_held: 'Держится',
@@ -73,8 +73,8 @@ export const UI = {
     u_k_silent: "sin prueba",
     u_w_done: "aceptados",
     u_w_recheck: "en re-verificación",
-    u_w_review: "por revisar",
-    u_w_blocked: "bloqueados o devueltos",
+    u_w_review: "por revisar, todo hecho",
+    u_w_blocked: "con problema o devueltos",
     u_w_silent: "sin respuesta",
     u_hq_center: "Sede",
     u_td_review: "Pruebas por revisar",

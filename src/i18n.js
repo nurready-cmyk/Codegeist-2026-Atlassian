@@ -146,6 +146,14 @@ export const DICT = { en, ru, es };
 export const t = (lang, key) => DICT[pickLang(lang)][key] ?? en[key] ?? key;
 export const causeLabel = (lang, code) => (code ? t(lang, `cause_${code}`) : null);
 
+/** A YYYY-MM-DD day written the local way ("December 20, 2026"); anything else is shown as given. */
+export function longDate(day, lang = 'en') {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day))) return String(day ?? '');
+  const d = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return String(day);
+  return new Intl.DateTimeFormat({ en: 'en-US', ru: 'ru-RU', es: 'es-ES' }[pickLang(lang)], { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d).replace(/\s*г\.$/, '');
+}
+
 export function money(amount, currency = 'USD', lang = 'en') {
   return new Intl.NumberFormat({ en: 'en-US', ru: 'ru-RU', es: 'es-ES' }[pickLang(lang)], {
     style: 'currency', currency: CURRENCIES.includes(currency) ? currency : 'USD', maximumFractionDigits: 0,
