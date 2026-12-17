@@ -127,3 +127,16 @@ test('K2-4: no WhatsApp button when the location has no phone', async () => {
   assert.doesNotMatch(renderContactPage({ location: 'L', email: 'a@example.com', message: 'hi' }), /wa\.me/);
   assert.match(renderContactPage({ location: 'L', phone: '12025550101', message: 'hi' }), /wa\.me\/12025550101/);
 });
+test('UX: location-facing pages use drawn icons, not emoji', async () => {
+  const { renderContactPage } = await import('../src/contactPage.js');
+  const { renderProofPage } = await import('../src/proofPage.js');
+  const pages = [
+    renderContactPage({ location: 'L', phone: '12025550101', email: 'a@example.com', message: 'hi' }),
+    renderContactPage({ location: 'L', message: 'hi' }),
+    renderProofPage({ lang: 'en', token: 'abc', campaign: { name: 'X', deadline: '2026-12-20', requirements: [{ label: 'A' }] }, location: { name: 'L' } }),
+  ];
+  for (const html of pages) {
+    assert.doesNotMatch(html.slice(0, html.indexOf('<script>') < 0 ? undefined : html.indexOf('<script>')), /\p{Extended_Pictographic}/u);
+    assert.match(html, /<svg[^>]*aria-hidden="true"/);
+  }
+});
