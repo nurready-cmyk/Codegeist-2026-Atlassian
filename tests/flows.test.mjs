@@ -362,7 +362,8 @@ test('contact page: admins only, contact stays out of the URL, key expires, mess
 
   jira.granted = PROJECT_ADMIN;
   const { url } = await invoke('contactLink', { aKey, remind: true, lang: 'ru' });
-  assert.doesNotMatch(url, /555|shop|example\.com\/?.*@/);
+  // The full number, not '555': the random key itself is hex and holds '555' about once in 170 links.
+  assert.doesNotMatch(url, /2025550101|202.?555.?0101|shop|example\.com\/?.*@/);
   const key = new URL(url).searchParams.get('contact');
   assert.match(key, /^[a-f0-9]{32}$/);
   assert.ok((await get(aKey)).remindedAt, 'opening it as a reminder marks the location reminded');
