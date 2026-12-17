@@ -43,6 +43,7 @@ export function renderProofPage({ lang = 'en', token = '', campaign, location, a
   textarea { min-height:72px; }
   .shoot { display:flex; align-items:center; justify-content:center; gap:8px; margin-top:12px; padding:14px; border:2px dashed #8590a2; border-radius:8px; color:#0c66e4; font-weight:600; cursor:pointer; }
   .shoot input { position:absolute; width:1px; height:1px; opacity:0; }
+  .shoot:focus-within { outline:3px solid #0c66e4; outline-offset:2px; }
   button { box-sizing:border-box; width:100%; font:inherit; font-weight:600; border:none; border-radius:3px; background:#0c66e4; color:#fff; padding:14px; margin-top:4px; cursor:pointer; }
   button:disabled { background:#091e4208; color:#091e424f; }
   .ok { background:#dcfff1; color:#164b35; border-radius:8px; padding:24px 16px; text-align:center; font-weight:600; }
@@ -62,8 +63,8 @@ ${error ? `<div class="err">${esc(error)}</div>` : already ? `<div class="ok">${
     <div class="card"><div class="step"><i>1</i>${T('p_done')}</div>${reqs || `<div class="hint">${T('p_no_reqs')}</div>`}</div>
     <div class="card">
       <div class="step"><i>2</i>${T('p_why')}</div>
-      <select name="cause"><option value="">${T('p_all_done')}</option>${causes}</select>
-      <textarea name="comment" maxlength="500" placeholder="${T('p_comment')}"></textarea>
+      <select name="cause" aria-label="${T('p_why')}"><option value="">${T('p_all_done')}</option>${causes}</select>
+      <textarea name="comment" aria-label="${T('p_comment')}" maxlength="500" placeholder="${T('p_comment')}"></textarea>
     </div>
     <div class="card">
       <div class="step"><i>3</i>${T('p_photo')}</div>

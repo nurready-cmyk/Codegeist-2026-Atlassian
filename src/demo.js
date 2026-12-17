@@ -1,5 +1,5 @@
 import { get, set, pushIndex, logEvent, assignKey, todayKey } from './store.js';
-import { createCampaignRecord, addLocationsBatch, routeCause, BATCH_SIZE } from './campaign.js';
+import { createCampaignRecord, addLocationsBatch, routeCause, revokeToken, BATCH_SIZE } from './campaign.js';
 import { createIssue, linkIssues, attachPhoto } from './jira.js';
 import { pickLang, t } from './i18n.js';
 import { DEMO_PHOTO_BASE64 } from './demoPhoto.js';
@@ -140,11 +140,15 @@ export async function seedDemoFlow(projectKey, lang = 'en') {
   return finishDemo(campaignId);
 }
 
-/** Removes demo entries from the app's indexes. Jira issues stay and are deleted manually. */
+/**
+ * Removes demo entries from the app's indexes and switches off the demo location links,
+ * so an old demo link cannot add photos to Jira. Jira issues stay and are deleted manually.
+ */
 export async function resetDemoFlow() {
   const keep = [];
   for (const id of await get('campaigns:index', [])) {
-    if (!(await get(`campaign:${id}`))?.demo) keep.push(id);
+    if (!(await get(`campaign:${id}`))?.demo) { keep.push(id); continue; }
+    for (const locId of await get(`assign:byCampaign:${id}`, [])) await revokeToken(assignKey(id, locId));
   }
   await set('campaigns:index', keep);
   await set('locations:index', (await get('locations:index', [])).filter((id) => !id.startsWith('demo_')));

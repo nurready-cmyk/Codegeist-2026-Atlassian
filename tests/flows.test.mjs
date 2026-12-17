@@ -588,3 +588,15 @@ test('F-01: the list of locations goes only to people who may create a campaign'
   jira.granted = ADMIN;
   assert.deepEqual(await names(), ['Secret point 42']);
 });
+
+test('K2-3: after "Remove demo" the demo location links no longer accept proof', async () => {
+  const { seedDemoFlow, resetDemoFlow } = await import('../src/demo.js');
+  await set('campaigns:index', []);
+  const { campaignId } = await seedDemoFlow('WF');
+  const ids = await get(`assign:byCampaign:${campaignId}`, []);
+  const tokens = [];
+  for (const id of ids) tokens.push(await get(`tokenByAssign:${assignKey(campaignId, id)}`));
+  assert.ok(tokens.length > 0 && tokens.every(Boolean));
+  await resetDemoFlow();
+  for (const token of tokens) assert.equal((await get(`token:${token}`))?.active, false);
+});

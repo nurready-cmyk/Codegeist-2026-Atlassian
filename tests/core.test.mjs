@@ -115,3 +115,15 @@ test('a contact gives a phone, an email, or both; junk gives nothing', () => {
   assert.deepEqual(parseContact('12345'), { phone: '', email: '' });
   assert.deepEqual(parseContact(''), { phone: '', email: '' });
 });
+test('K2-1, K2-2: phone form fields have names for screen readers and the photo button shows focus', async () => {
+  const { renderProofPage } = await import('../src/proofPage.js');
+  const html = renderProofPage({ lang: 'en', token: 'abc', campaign: { name: 'X', deadline: '2026-12-20', requirements: [{ label: 'A' }] }, location: { name: 'L' } });
+  assert.match(html, /<select name="cause" aria-label="[^"]+"/);
+  assert.match(html, /<textarea name="comment" aria-label="[^"]+"/);
+  assert.match(html, /\.shoot:focus-within\s*\{[^}]*outline/);
+});
+test('K2-4: no WhatsApp button when the location has no phone', async () => {
+  const { renderContactPage } = await import('../src/contactPage.js');
+  assert.doesNotMatch(renderContactPage({ location: 'L', email: 'a@example.com', message: 'hi' }), /wa\.me/);
+  assert.match(renderContactPage({ location: 'L', phone: '12025550101', message: 'hi' }), /wa\.me\/12025550101/);
+});

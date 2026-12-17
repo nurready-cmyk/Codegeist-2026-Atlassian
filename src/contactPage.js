@@ -16,7 +16,7 @@ export function renderContactPage({ lang = 'en', location = '', phone = '', emai
   const buttons = error ? '' : [
     phone && `<a class="btn" href="tel:${esc(dial)}">📞 ${T('c_call')} <b>${esc(dial)}</b></a>`,
     phone && `<a class="btn" href="sms:${esc(dial)}?&amp;body=${body}">💬 ${T('c_sms')}</a>`,
-    `<a class="btn" href="https://wa.me/${esc(phone)}?text=${body}" target="_blank" rel="noopener">🟢 WhatsApp</a>`,
+    phone && `<a class="btn" href="https://wa.me/${esc(phone)}?text=${body}" target="_blank" rel="noopener">🟢 WhatsApp</a>`,
     email && `<a class="btn" href="mailto:${esc(email)}?subject=${encodeURIComponent(subject)}&amp;body=${body}">✉️ ${T('c_email')} <b>${esc(email)}</b></a>`,
     !email && `<a class="btn" href="mailto:?subject=${encodeURIComponent(subject)}&amp;body=${body}">✉️ ${T('c_email')}</a>`,
   ].filter(Boolean).join('');
