@@ -16,7 +16,7 @@ Atlassian Codegeist 2026 · Specialized Industries (cadenas de retail y hosteler
 | **Para** | Cadenas de tiendas, cafeterías, restaurantes, farmacias, sucursales bancarias, puntos de servicio |
 | **Funciona en** | Jira Cloud. El personal de los locales **no necesita cuenta de Jira, ni app, ni formación**: un enlace, un teléfono |
 | **Pruébalo** | [Enlace de instalación](#pruébalo-en-5-minutos) → **Cargar datos de demostración** → un despliegue completo en menos de un minuto |
-| **Estado** | App funcionando en Atlassian Forge, desplegada en producción, 55 pruebas automáticas |
+| **Estado** | App funcionando en Atlassian Forge, desplegada en producción, 56 pruebas automáticas |
 
 ![Panel de Wavefront: 5 de 12 locales lo lograron, el siguiente paso y el coste estimado del retraso](docs/screenshots/1-dashboard.png)
 
@@ -107,6 +107,11 @@ Wavefront convierte una decisión de la oficina central en trabajo de Jira que c
   que el panel, con dos acciones de lectura. Su única acción de escritura publica el estado del
   despliegue como comentario en la incidencia del release. Rovo pide confirmación a la persona
   primero, y el comentario se escribe en su nombre, así que se aplican los permisos de Jira.
+- **Las mismas respuestas para otras herramientas de IA (MCP).** Las dos acciones de lectura
+  también se exponen como herramientas MCP (`rovo:mcp`, Preview): otros agentes de Rovo y los
+  clientes de IA que permita un administrador pueden preguntar a Wavefront cómo va un despliegue.
+  Cada llamada usa los permisos de Jira de quien pregunta. La acción de escritura no se expone:
+  publicar en Jira sigue detrás de la confirmación del agente.
 
   ![Rovo pide confirmar antes de que el agente publique el estado en WV-1](docs/screenshots/9-agent-confirm.png)
 
@@ -202,7 +207,7 @@ flowchart LR
 | Datos | Forge KVS + Jira REST API v3 |
 | Programación | Forge scheduled trigger (re-auditoría diaria) |
 | IA | Agente de Rovo con 2 acciones que comparten el código de cálculo del panel |
-| Pruebas | `node --test`, 55 pruebas con una simulación en memoria de Forge y Jira; CI en GitHub Actions |
+| Pruebas | `node --test`, 56 pruebas con una simulación en memoria de Forge y Jira; CI en GitHub Actions |
 
 ## Seguridad y privacidad
 
