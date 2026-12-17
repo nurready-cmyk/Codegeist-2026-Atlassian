@@ -1,5 +1,27 @@
 # Wavefront — demo video script
 
+## Current cut: 2 minutes (problem → cost → solution → value)
+
+Recorded from a slide deck with speaker notes; live screen clips may replace slides 5 and 6.
+Money and time figures are **example estimates** and are labelled so on screen.
+
+| # | Time | Slide | Voice-over |
+|---|---|---|---|
+| 1 | 0:00 | "Done" chip, then "9 of 12 stores still show the old menu." | "Monday. Head office closes the task: Done. Friday. Nine of twelve stores still show the old menu." |
+| 2 | 0:09 | Three cards: Done on faith · status in phone calls · one problem, ten excuses | "This happens in every retail chain. 'Done' is taken on faith. Status lives in phone calls. And when ten stores hit the same problem, head office sees ten excuses — not one broken release." |
+| 3 | 0:25 | "up to $2,160 = 9 late stores × 8 days × $15–30 a day" (example estimate) | "And every late day costs money. Nine late stores for eight days can cost up to two thousand dollars. For one menu change." |
+| 4 | 0:37 | Meet Wavefront | "Meet Wavefront. A Jira app that turns every decision into proof from every store." |
+| 5 | 0:45 | Rollout wave | "Head office sees one wave. Each dot is a store. Inside the line means the proof is accepted." |
+| 6 | 0:55 | Phone form | "The store gets one link. No account, no app, no training. Tick what is done, take a photo, send." |
+| 7 | 1:06 | Proof review | "Head office compares the photo with the reference. When many stores hit the same problem, Wavefront makes one task for the team that can fix it." |
+| 8 | 1:20 | Done-guard comment + Rovo confirm | "Close the release too early, and Wavefront warns you right on the issue. Ask Rovo what to fix first. It posts the status only after you confirm." |
+| 9 | 1:33 | 40-store example: 2 h of calls → one screen; ≈ $1,000 saved per change (10 stores × 5 days × $20) | "For a chain of forty stores: two hours of phone calls per change become one screen. Fixing the shared problem on day one, not day six, saves about a thousand dollars. Every change." |
+| 10 | 1:48 | "Wavefront. Shipped is not delivered." | "Wavefront. Because shipped is not delivered." |
+
+---
+
+## Longer cut (3:20, 11 scenes) — kept for reference
+
 Target 3:20, hard limit 5:00. Public on YouTube. English voice-over or English captions.
 Show only what works in the recording: cut a scene rather than fake it.
 No real company names, faces, phone numbers or copyrighted music.
