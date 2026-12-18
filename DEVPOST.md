@@ -4,7 +4,7 @@
 > - [x] Deployed to production; installation link created and checked (install page opens)
 > - [x] Screenshots in `docs/screenshots/`
 > - [ ] Demo video: public on YouTube, under 5 minutes, link added below and in the README
-> - [x] "Inspiration" is the author's own work: they work at the largest coffee chain in Central Asia (not named; no pilot there yet)
+> - [x] "Inspiration" is the author's own work: they are a regional director at a coffee chain with 350+ shops in Kazakhstan, Uzbekistan and Georgia (no pilot there yet)
 > - [x] Repository made public (the support link and README must open for judges)
 > - [x] Installation from the link tested on a second Jira site (Dec 15: install, demo load, accept; Rovo not available on that site)
 
@@ -26,7 +26,7 @@ happened, routes blockers to the team that can fix them, and shows the cost of e
 
 ## Inspiration
 
-I work at the largest coffee chain in Central Asia, and I see this problem every week.
+I am a regional director at a coffee chain with more than 350 coffee shops in Kazakhstan, Uzbekistan and Georgia, and I see this problem every week.
 
 Picture a Monday. Head office launches a new winter menu in twelve coffee shops. By Friday the
 chat says "ok" twelve times. But in reality, one shop still has the old menu board, in another
