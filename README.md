@@ -16,6 +16,7 @@ Atlassian Codegeist 2026 · Specialized Industries (retail and hospitality netwo
 | **For** | Chains of stores, coffee shops, restaurants, pharmacies, bank branches, service points |
 | **Works in** | Jira Cloud. Store staff need **no Jira account, no app and no training**: one link, one phone |
 | **Try it** | [Install link](#try-it-in-5-minutes) → **Load demo data** → a full rollout in under a minute |
+| **Why** | The author works at the largest coffee chain in Central Asia and sees this gap every week |
 | **Status** | Working app on Atlassian Forge, deployed to production, 56 automated tests |
 
 ![Wavefront dashboard: 5 of 12 locations made it, the next step, and the estimated cost of the delay](docs/screenshots/1-dashboard.png)

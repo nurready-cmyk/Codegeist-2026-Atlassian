@@ -16,6 +16,7 @@ Atlassian Codegeist 2026 · Specialized Industries (cadenas de retail y hosteler
 | **Para** | Cadenas de tiendas, cafeterías, restaurantes, farmacias, sucursales bancarias, puntos de servicio |
 | **Funciona en** | Jira Cloud. El personal de los locales **no necesita cuenta de Jira, ni app, ni formación**: un enlace, un teléfono |
 | **Pruébalo** | [Enlace de instalación](#pruébalo-en-5-minutos) → **Cargar datos de demostración** → un despliegue completo en menos de un minuto |
+| **Por qué** | El autor trabaja en la mayor cadena de cafeterías de Asia Central y ve esta brecha cada semana |
 | **Estado** | App funcionando en Atlassian Forge, desplegada en producción, 56 pruebas automáticas |
 
 ![Panel de Wavefront: 5 de 12 locales lo lograron, el siguiente paso y el coste estimado del retraso](docs/screenshots/1-dashboard.png)
