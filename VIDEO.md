@@ -8,7 +8,7 @@ Money and time figures are **example estimates** and are labelled so on screen.
 | # | Time | Slide | Voice-over |
 |---|---|---|---|
 | 1 | 0:00 | "Done" chip, then "9 of 12 stores still show the old menu." | "Monday. Head office closes the task: Done. Friday. Nine of twelve stores still show the old menu." |
-| 2 | 0:09 | Three cards: Done on faith · status in phone calls · one problem, ten excuses | "This happens in every retail chain. 'Done' is taken on faith. Status lives in phone calls. And when ten stores hit the same problem, head office sees ten excuses — not one broken release." |
+| 2 | 0:09 | "I work at the largest coffee chain in Central Asia." + three cards: Done on faith · status in phone calls · one problem, ten excuses | "I work at the largest coffee chain in Central Asia. We see this every week. 'Done' is taken on faith. Status lives in phone calls. And when ten shops hit the same problem, head office hears ten excuses." |
 | 3 | 0:25 | "up to $2,160 = 9 late stores × 8 days × $15–30 a day" (example estimate) | "And every late day costs money. Nine late stores for eight days can cost up to two thousand dollars. For one menu change." |
 | 4 | 0:37 | Meet Wavefront | "Meet Wavefront. A Jira app that turns every decision into proof from every store." |
 | 5 | 0:45 | Rollout wave | "Head office sees one wave. Each dot is a store. Inside the line means the proof is accepted." |
