@@ -312,6 +312,8 @@ Ejecuta `npm run build` antes de cada despliegue que cambie `static/`.
 - La "exposición estimada" es días de retraso × el efecto por día indicado. No es una pérdida.
 - Los mensajes a los locales los envía una persona desde su propio teléfono o correo. Wavefront
   no envía SMS ni WhatsApp automáticamente.
+- Todavía no se puede eliminar un local ni su contacto desde la app. Las incidencias de Jira y
+  las fotos adjuntas se eliminan en Jira; ver [PRIVACY.md](PRIVACY.md).
 
 ## Próximos pasos
 
