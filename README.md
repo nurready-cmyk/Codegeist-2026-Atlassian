@@ -304,6 +304,8 @@ Run `npm run build` before every deploy that changes `static/`.
 - "Estimated exposure" is days overdue × the effect per day you entered. It is not a loss.
 - Messages to locations are sent by a person from their own phone or mail app. Wavefront does
   not send SMS or WhatsApp automatically.
+- A location and its contact cannot be deleted from inside the app yet. Jira issues and photo
+  attachments are removed in Jira; see [PRIVACY.md](PRIVACY.md).
 
 ## What's next
 
