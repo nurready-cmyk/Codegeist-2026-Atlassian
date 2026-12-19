@@ -19,7 +19,7 @@ Atlassian Codegeist 2026 · Specialized Industries (retail and hospitality netwo
 | **Why** | The author is a regional director at a coffee chain with 350+ shops in Kazakhstan, Uzbekistan and Georgia and sees this gap every week |
 | **Status** | Working app on Atlassian Forge, deployed to production, 56 automated tests |
 
-![Wavefront dashboard: 5 of 12 locations made it, the next step, and the estimated cost of the delay](docs/screenshots/1-dashboard.png)
+![Wavefront dashboard: 3 of 12 locations made it, the next step, and the estimated cost of the delay](docs/screenshots/1-dashboard.png)
 
 ---
 
