@@ -320,6 +320,8 @@ Run `npm run build` before every deploy that changes `static/`.
 - Integrations with point-of-sale systems, so "prices updated" can be checked by data, not
   only by a photo.
 - An Atlassian Marketplace listing.
+- A Teamwork Graph connector, so the rollout status of every location can be found in Rovo
+  Search and Chat across the company.
 
 ## Licence
 
