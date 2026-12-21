@@ -4,6 +4,8 @@
 
 ![tests](https://github.com/nurready-cmyk/Codegeist-2026-Atlassian/actions/workflows/test.yml/badge.svg)
 
+**Judges start here →** [Try it in 5 minutes](#try-it-in-5-minutes) · [How it works](#how-it-works) · [Security and privacy](#security-and-privacy)
+
 > **Every week a head office decides something: a new menu, new prices, a new display, a safety
 > rule. Then it hopes. Wavefront replaces that hope with proof.** It is a Jira app that shows,
 > location by location, whether a decision really happened, what blocks the rest, and who
@@ -26,6 +28,10 @@ Atlassian Codegeist 2026 · Specialized Industries (retail and hospitality netwo
 ## The problem: decisions die between the head office and the shop floor
 
 Head offices are good at deciding. They are blind to what happens next.
+
+It is not only our chain. In a 2015 POPAI and Quri study of more than 5,000 in-store
+observations, only about half of the stores had the planned display set up properly
+([Consumer Goods Technology](https://consumergoods.com/secrets-revealed-effective-store-displays)).
 
 1. **"Done" is taken on faith.** A manager replies "done" in a chat. Nobody checks. "88% done"
    in a spreadsheet often means "88% of managers replied".
