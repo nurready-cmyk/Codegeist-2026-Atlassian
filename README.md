@@ -6,7 +6,7 @@
 
 **Judges start here →** [Try it in 5 minutes](#try-it-in-5-minutes) · [How it works](#how-it-works) · [Security and privacy](#security-and-privacy)
 
-> **Every week a head office decides something: a new menu, new prices, a new display, a safety
+> **Again and again a head office decides something: a new menu, new prices, a new display, a safety
 > rule. Then it hopes. Wavefront replaces that hope with proof.** It is a Jira app that shows,
 > location by location, whether a decision really happened, what blocks the rest, and who
 > must act next.
@@ -18,7 +18,7 @@ Atlassian Codegeist 2026 · Specialized Industries (retail and hospitality netwo
 | **For** | Chains of stores, coffee shops, restaurants, pharmacies, bank branches, service points |
 | **Works in** | Jira Cloud. Store staff need **no Jira account, no app and no training**: one link, one phone |
 | **Try it** | [Install link](#try-it-in-5-minutes) → **Load demo data** → a full rollout in under a minute |
-| **Why** | The author is a regional director at a coffee chain with 350+ shops in Kazakhstan, Uzbekistan and Georgia and sees this gap every week |
+| **Why** | The author is a regional director at a coffee chain with 350+ shops in Kazakhstan, Uzbekistan and Georgia and sees this gap with every new menu launch: while a shop still shows the old menu, guests cannot buy the new drinks |
 | **Status** | Working app on Atlassian Forge, deployed to production, 56 automated tests |
 
 ![Wavefront dashboard: 3 of 12 locations made it, the next step, and the estimated cost of the delay](docs/screenshots/1-dashboard.png)

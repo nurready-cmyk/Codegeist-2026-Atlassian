@@ -26,7 +26,7 @@ happened, routes blockers to the team that can fix them, and shows the cost of e
 
 ## Inspiration
 
-I am a regional director at Global Coffee, a chain of more than 350 coffee shops in Kazakhstan, Uzbekistan and Georgia, and I see this problem every week. (Wavefront is my own project, built for this hackathon; it has not been piloted at Global Coffee yet.)
+I am a regional director at Global Coffee, a chain of more than 350 coffee shops in Kazakhstan, Uzbekistan and Georgia, and I see this problem with every new menu launch: while a shop still shows the old menu, guests cannot buy the new drinks, and the advertising we paid for sends them to a shop that is not ready. (Wavefront is my own project, built for this hackathon; it has not been piloted at Global Coffee yet.)
 
 Picture a Monday. Head office launches a new winter menu in twelve coffee shops. By Friday the
 chat says "ok" twelve times. But in reality, one shop still has the old menu board, in another
