@@ -36,6 +36,9 @@ three days later.
 Head office doesn't see any of this. It calls, asks again, collects excuses, and doesn't know
 that half of them are about the same broken delivery. It doesn't know what this costs either.
 
+It is not only my chain. In a 2015 POPAI and Quri study of more than 5,000 in-store observations,
+only about half of the stores had the planned display set up properly ([Consumer Goods Technology](https://consumergoods.com/secrets-revealed-effective-store-displays)).
+
 I built Wavefront for that Friday.
 
 ## What it does
