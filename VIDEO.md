@@ -7,16 +7,16 @@ Money and time figures are **example estimates** and are labelled so on screen.
 
 | # | Time | Slide | Voice-over |
 |---|---|---|---|
-| 1 | 0:00 | "Done" chip, then "9 of 12 stores still show the old menu." | "Monday. Head office closes the task: Done. Friday. Nine of twelve stores still show the old menu." |
-| 2 | 0:09 | "I'm a regional director at a coffee chain with 350+ shops in Kazakhstan, Uzbekistan and Georgia." + three cards: Done on faith · status in phone calls · one problem, ten excuses | "I'm a regional director at a coffee chain with more than three hundred and fifty shops in Kazakhstan, Uzbekistan and Georgia. We see this every week. 'Done' is taken on faith. Status lives in phone calls. And when ten shops hit the same problem, head office hears ten excuses." |
-| 3 | 0:25 | "up to $2,160 = 9 late stores × 8 days × $15–30 a day" (example estimate) | "And every late day costs money. Nine late stores for eight days can cost up to two thousand dollars. For one menu change." |
-| 4 | 0:37 | Meet Wavefront | "Meet Wavefront. A Jira app that turns every decision into proof from every store." |
-| 5 | 0:45 | Rollout wave | "Head office sees one wave. Each dot is a store. Inside the line means the proof is accepted." |
-| 6 | 0:55 | Phone form | "The store gets one link. No account, no app, no training. Tick what is done, take a photo, send." |
-| 7 | 1:06 | Proof review | "Head office compares the photo with the reference. When many stores hit the same problem, Wavefront makes one task for the team that can fix it." |
-| 8 | 1:20 | Done-guard comment + Rovo confirm | "Close the release too early, and Wavefront warns you right on the issue. Ask Rovo what to fix first. It posts the status only after you confirm." |
-| 9 | 1:33 | 40-store example: 2 h of calls → one screen; ≈ $1,000 saved per change (10 stores × 5 days × $20) | "For a chain of forty stores: two hours of phone calls per change become one screen. Fixing the shared problem on day one, not day six, saves about a thousand dollars. Every change." |
-| 10 | 1:48 | "Wavefront. Shipped is not delivered." | "Wavefront. Because shipped is not delivered." |
+| 1 | 0:00 | "9 of 12 stores still show the old menu." + 12 dots, 3 filled | "Monday. Head office closes the task: Done. Friday. Nine of twelve stores still show the old menu. Which nine? Nobody at head office knows." |
+| 2 | 0:11 | "I run a region of a coffee chain with 350+ shops. It happens with every new menu launch." + guests ask for the new drink · the ads send them there · "Done" is taken on faith | "I run a region of a coffee chain with more than three hundred and fifty shops. It happens with every new menu launch. Guests ask for the new drink, but the store still has the old menu. The sale is lost, and the ads we paid for send guests to a store that is not ready. 'Done' is taken on faith. Status lives in phone calls. So what does it cost?" |
+| 3 | 0:31 | "up to $2,160" lost sales · 8 days · 2 hours of calls (example: 9 stores × 8 days × $15–30 of new-menu sales a day) | "Nine stores, eight days late: up to two thousand dollars in lost sales. For one menu launch. And two hours on the phone just to find out. What if every store could simply prove it?" |
+| 4 | 0:44 | Meet Wavefront | "Meet Wavefront. A Jira app that turns every decision into proof from every store." |
+| 5 | 0:51 | Rollout wave | "Head office sees one wave. Each dot is a store. Inside the line: proven. Outside: late or blocked. But how does a store send proof?" |
+| 6 | 1:01 | Phone form | "One link. No account, no app, no training. Tick, take a photo, send. But can a photo lie?" |
+| 7 | 1:10 | Proof review | "Every photo sits next to the reference, and a reused photo is flagged. When ten stores hit the same problem, Wavefront opens one task for the team that can fix it. And if someone closes the release anyway?" |
+| 8 | 1:25 | Done-guard comment + Rovo confirm | "Wavefront warns you right on the issue. Ask Rovo what to fix first. It posts the status only after you confirm. So what does it give back?" |
+| 9 | 1:37 | Where the money comes back: day 1 · one fix · 0 calls → up to $1,620 back per launch (example: fixed by day 2, not day 8; 9 stores × 6 days × $15–30) | "Where does the money come back? Late stores are seen on day one. A problem shared by ten stores becomes one fix. And the phone calls are gone. Fixed by day two, not day eight: up to sixteen hundred dollars back. Every launch." |
+| 10 | 1:51 | "You know which stores made it, and why the rest did not." Wavefront. Shipped is not delivered. | "Next menu launch, you know which stores made it, and why the rest did not. Wavefront. Shipped is not delivered." |
 
 ---
 
@@ -32,7 +32,7 @@ proves it, location by location, and tells head office what to fix first.
 | # | Time | Screen | Voice-over / caption |
 |---|---|---|---|
 | 1 | 0:00 | Jira issue **WV-1** (the release: register update with winter menu prices). Move it to **Done**. Wait a few seconds, reload: a Wavefront comment appears, plus the label `wavefront-not-delivered`; the **Wavefront rollout** panel says "3 of 12". | "This release is Done in Jira. Wavefront disagrees: only 3 of 12 stores have proven it. Shipped is not delivered." |
-| 2 | 0:15 | Title card on a plain background: *Head office decides. Then it hopes.* Three short lines appear: "Done is taken on faith." "Blockers reach the wrong team." "Nobody knows what the delay costs." | "Chains decide something every week: a new menu, new prices, a safety rule. Then they chase managers in chats, and 'done' is taken on faith." |
+| 2 | 0:15 | Title card on a plain background: *Head office decides. Then it hopes.* Three short lines appear: "Done is taken on faith." "Blockers reach the wrong team." "Nobody knows what the delay costs." | "Chains decide things all the time: a new menu, new prices, a safety rule. Then they chase managers in chats, and 'done' is taken on faith." |
 | 3 | 0:35 | Apps → Wavefront. The dashboard: "3 of 12 locations made it", the next step, the estimated exposure, the rollout wave. Hover a dot. | "Wavefront turns every decision into a wave you can measure. Each dot is a location. Inside the line means a head-office reviewer has accepted its photo proof." |
 | 4 | 0:55 | **New campaign**: paste 3 locations (name; region; phone or email), a checklist of 3 points, a deadline, the effect per day. Press Create, then show the Jira epic with one task per location. | "Creating one takes a minute: the decision, a checklist, a deadline, and what a day of delay costs. Wavefront creates a Jira epic and one task per location." |
 | 5 | 1:20 | Waiting list → point at the **Remind** button, then show **Location links** with one personal link per location. Do not open the contact page: it shows third-party brand buttons, and the rules forbid third-party trademarks in the video. | "Each location gets a personal link. One tap prepares a reminder with that link in it, ready to send." |

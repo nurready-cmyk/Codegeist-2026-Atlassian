@@ -6,7 +6,7 @@
 
 **Jurado, empiece aquí →** [Pruébalo en 5 minutos](#pruébalo-en-5-minutos) · [Cómo funciona](#cómo-funciona) · [Seguridad y privacidad](#seguridad-y-privacidad)
 
-> **Cada semana la oficina central decide algo: un menú nuevo, precios nuevos, una nueva
+> **Una y otra vez la oficina central decide algo: un menú nuevo, precios nuevos, una nueva
 > exhibición, una norma de seguridad. Y luego espera que se cumpla. Wavefront cambia esa
 > esperanza por pruebas.** Es una app de Jira que muestra, local por local, si una decisión se
 > cumplió de verdad, qué frena al resto y quién debe actuar ahora.
@@ -18,7 +18,7 @@ Atlassian Codegeist 2026 · Specialized Industries (cadenas de retail y hosteler
 | **Para** | Cadenas de tiendas, cafeterías, restaurantes, farmacias, sucursales bancarias, puntos de servicio |
 | **Funciona en** | Jira Cloud. El personal de los locales **no necesita cuenta de Jira, ni app, ni formación**: un enlace, un teléfono |
 | **Pruébalo** | [Enlace de instalación](#pruébalo-en-5-minutos) → **Cargar datos de demostración** → un despliegue completo en menos de un minuto |
-| **Por qué** | El autor es director regional de una cadena de más de 350 cafeterías en Kazajistán, Uzbekistán y Georgia y ve esta brecha cada semana |
+| **Por qué** | El autor es director regional de una cadena de más de 350 cafeterías en Kazajistán, Uzbekistán y Georgia y ve esta brecha en cada lanzamiento de un menú nuevo: mientras un local muestra el menú viejo, los clientes no pueden comprar las bebidas nuevas |
 | **Estado** | App funcionando en Atlassian Forge, desplegada en producción, 56 pruebas automáticas |
 
 ![Panel de Wavefront: 3 de 12 locales lo lograron, el siguiente paso y el coste estimado del retraso](docs/screenshots/1-dashboard.png)
