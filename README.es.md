@@ -19,7 +19,7 @@ Atlassian Codegeist 2026 · Specialized Industries (cadenas de retail y hosteler
 | **Por qué** | El autor es director regional de una cadena de más de 350 cafeterías en Kazajistán, Uzbekistán y Georgia y ve esta brecha cada semana |
 | **Estado** | App funcionando en Atlassian Forge, desplegada en producción, 56 pruebas automáticas |
 
-![Panel de Wavefront: 5 de 12 locales lo lograron, el siguiente paso y el coste estimado del retraso](docs/screenshots/1-dashboard.png)
+![Panel de Wavefront: 3 de 12 locales lo lograron, el siguiente paso y el coste estimado del retraso](docs/screenshots/1-dashboard.png)
 
 ---
 
