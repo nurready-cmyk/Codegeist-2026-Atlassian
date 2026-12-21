@@ -122,6 +122,8 @@ back-office software: one link, one screen, one photo. Every extra field costs a
 - More location languages, starting with Kazakh.
 - Point-of-sale integrations, so "prices updated" can be checked by data as well as by photo.
 - An Atlassian Marketplace listing.
+- A Teamwork Graph connector, so the rollout status of every location can be found in Rovo
+  Search and Chat across the company.
 
 ---
 

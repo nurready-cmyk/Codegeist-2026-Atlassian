@@ -328,6 +328,8 @@ Ejecuta `npm run build` antes de cada despliegue que cambie `static/`.
 - Integraciones con sistemas de punto de venta, para comprobar "precios actualizados" con datos y
   no solo con una foto.
 - Publicación en Atlassian Marketplace.
+- Un conector de Teamwork Graph, para que el estado del despliegue de cada local aparezca en
+  la búsqueda y el chat de Rovo en toda la empresa.
 
 ## Licencia
 
