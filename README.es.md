@@ -4,7 +4,7 @@
 
 ![tests](https://github.com/nurready-cmyk/Codegeist-2026-Atlassian/actions/workflows/test.yml/badge.svg)
 
-**Jurado, empiece aquí →** [Pruébalo en 5 minutos](#pruébalo-en-5-minutos) · [Cómo funciona](#cómo-funciona) · [Seguridad y privacidad](#seguridad-y-privacidad)
+**Jurado, empiece aquí →** [▶ Ver el video de demostración](https://youtu.be/PHHf7ky84dg) · [Pruébalo en 5 minutos](#pruébalo-en-5-minutos) · [Cómo funciona](#cómo-funciona) · [Seguridad y privacidad](#seguridad-y-privacidad)
 
 > **Una y otra vez la oficina central decide algo: un menú nuevo, precios nuevos, una nueva
 > exhibición, una norma de seguridad. Y luego espera que se cumpla. Wavefront cambia esa

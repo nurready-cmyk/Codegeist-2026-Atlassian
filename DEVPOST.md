@@ -3,7 +3,7 @@
 > **Before submitting (do not submit while a box is open):**
 > - [x] Deployed to production; installation link created and checked (install page opens)
 > - [x] Screenshots in `docs/screenshots/`
-> - [ ] Demo video: public on YouTube, under 5 minutes, link added below and in the README
+> - [x] Demo video: public on YouTube, under 5 minutes, link added below and in the README
 > - [x] "Inspiration" is the author's own work: the author has worked in coffee retail for years; no employer, role, chain size or country is named anywhere (no pilot yet)
 > - [x] Repository made public (the support link and README must open for judges)
 > - [x] Installation from the link tested on a second Jira site (Dec 15: install, demo load, accept; Rovo not available on that site)
@@ -20,7 +20,7 @@ happened, routes blockers to the team that can fix them, and shows the cost of e
 
 **Built with:** atlassian-forge, jira, rovo, forge-custom-ui, forge-kvs, web-trigger, scheduled-trigger, jira-events-trigger, javascript, node.js, esbuild
 
-**Links:** GitHub repository · YouTube video · Installation link (see "Installation and testing")
+**Links:** GitHub repository · [YouTube video](https://youtu.be/PHHf7ky84dg) · Installation link (see "Installation and testing")
 
 ---
 
