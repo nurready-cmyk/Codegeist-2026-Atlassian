@@ -4,7 +4,7 @@
 > - [x] Deployed to production; installation link created and checked (install page opens)
 > - [x] Screenshots in `docs/screenshots/`
 > - [ ] Demo video: public on YouTube, under 5 minutes, link added below and in the README
-> - [x] "Inspiration" is the author's own work: they are a regional director at Global Coffee, 350+ shops in Kazakhstan, Uzbekistan and Georgia; the company allowed its name to be used (no pilot there yet; the name stays out of the video)
+> - [x] "Inspiration" is the author's own work: the author has worked in coffee retail for years; no employer, role, chain size or country is named anywhere (no pilot yet)
 > - [x] Repository made public (the support link and README must open for judges)
 > - [x] Installation from the link tested on a second Jira site (Dec 15: install, demo load, accept; Rovo not available on that site)
 
@@ -26,7 +26,7 @@ happened, routes blockers to the team that can fix them, and shows the cost of e
 
 ## Inspiration
 
-I am a regional director at Global Coffee, a chain of more than 350 coffee shops in Kazakhstan, Uzbekistan and Georgia, and I see this problem with every new menu launch: while a shop still shows the old menu, guests cannot buy the new drinks, and the advertising we paid for sends them to a shop that is not ready. (Wavefront is my own project, built for this hackathon; it has not been piloted at Global Coffee yet.)
+I have worked in coffee retail for years, and I have seen this problem with new menu launches: while a shop still shows the old menu, guests cannot buy the new drinks, and the paid advertising sends them to a shop that is not ready. (Wavefront is my own project, built for this hackathon; it has not been piloted in a real chain yet.)
 
 Picture a Monday. Head office launches a new winter menu in twelve coffee shops. By Friday the
 chat says "ok" twelve times. But in reality, one shop still has the old menu board, in another
@@ -36,7 +36,7 @@ three days later.
 Head office doesn't see any of this. It calls, asks again, collects excuses, and doesn't know
 that half of them are about the same broken delivery. It doesn't know what this costs either.
 
-It is not only my chain. In a 2015 POPAI and Quri study of more than 5,000 in-store observations,
+It is not one chain's problem. In a 2015 POPAI and Quri study of more than 5,000 in-store observations,
 only about half of the stores had the planned display set up properly ([Consumer Goods Technology](https://consumergoods.com/secrets-revealed-effective-store-displays)).
 
 I built Wavefront for that Friday.

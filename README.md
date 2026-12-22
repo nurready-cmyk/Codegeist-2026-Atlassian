@@ -18,7 +18,7 @@ Atlassian Codegeist 2026 · Specialized Industries (retail and hospitality netwo
 | **For** | Chains of stores, coffee shops, restaurants, pharmacies, bank branches, service points |
 | **Works in** | Jira Cloud. Store staff need **no Jira account, no app and no training**: one link, one phone |
 | **Try it** | [Install link](#try-it-in-5-minutes) → **Load demo data** → a full rollout in under a minute |
-| **Why** | The author is a regional director at a coffee chain with 350+ shops in Kazakhstan, Uzbekistan and Georgia and sees this gap with every new menu launch: while a shop still shows the old menu, guests cannot buy the new drinks |
+| **Why** | The author has worked in coffee retail for years and has seen this gap with new menu launches: while a shop still shows the old menu, guests cannot buy the new drinks |
 | **Status** | Working app on Atlassian Forge, deployed to production, 56 automated tests |
 
 ![Wavefront dashboard: 3 of 12 locations made it, the next step, and the estimated cost of the delay](docs/screenshots/1-dashboard.png)
@@ -29,7 +29,7 @@ Atlassian Codegeist 2026 · Specialized Industries (retail and hospitality netwo
 
 Head offices are good at deciding. They are blind to what happens next.
 
-It is not only our chain. In a 2015 POPAI and Quri study of more than 5,000 in-store
+It is not one chain's problem. In a 2015 POPAI and Quri study of more than 5,000 in-store
 observations, only about half of the stores had the planned display set up properly
 ([Consumer Goods Technology](https://consumergoods.com/secrets-revealed-effective-store-displays)).
 
