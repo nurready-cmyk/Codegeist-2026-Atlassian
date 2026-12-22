@@ -4,7 +4,7 @@
 
 ![tests](https://github.com/nurready-cmyk/Codegeist-2026-Atlassian/actions/workflows/test.yml/badge.svg)
 
-**Judges start here →** [Try it in 5 minutes](#try-it-in-5-minutes) · [How it works](#how-it-works) · [Security and privacy](#security-and-privacy)
+**Judges start here →** [▶ Watch the demo video](https://youtu.be/PHHf7ky84dg) · [Try it in 5 minutes](#try-it-in-5-minutes) · [How it works](#how-it-works) · [Security and privacy](#security-and-privacy)
 
 > **Again and again a head office decides something: a new menu, new prices, a new display, a safety
 > rule. Then it hopes. Wavefront replaces that hope with proof.** It is a Jira app that shows,
