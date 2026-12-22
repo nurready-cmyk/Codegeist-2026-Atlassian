@@ -18,7 +18,7 @@ Atlassian Codegeist 2026 · Specialized Industries (cadenas de retail y hosteler
 | **Para** | Cadenas de tiendas, cafeterías, restaurantes, farmacias, sucursales bancarias, puntos de servicio |
 | **Funciona en** | Jira Cloud. El personal de los locales **no necesita cuenta de Jira, ni app, ni formación**: un enlace, un teléfono |
 | **Pruébalo** | [Enlace de instalación](#pruébalo-en-5-minutos) → **Cargar datos de demostración** → un despliegue completo en menos de un minuto |
-| **Por qué** | El autor es director regional de una cadena de más de 350 cafeterías en Kazajistán, Uzbekistán y Georgia y ve esta brecha en cada lanzamiento de un menú nuevo: mientras un local muestra el menú viejo, los clientes no pueden comprar las bebidas nuevas |
+| **Por qué** | El autor lleva años trabajando en el retail de cafeterías y ha visto esta brecha en los lanzamientos de menús nuevos: mientras un local muestra el menú viejo, los clientes no pueden comprar las bebidas nuevas |
 | **Estado** | App funcionando en Atlassian Forge, desplegada en producción, 56 pruebas automáticas |
 
 ![Panel de Wavefront: 3 de 12 locales lo lograron, el siguiente paso y el coste estimado del retraso](docs/screenshots/1-dashboard.png)
@@ -29,7 +29,7 @@ Atlassian Codegeist 2026 · Specialized Industries (cadenas de retail y hosteler
 
 La oficina central sabe decidir. Lo que pasa después, casi no lo ve.
 
-No es solo nuestra cadena. En un estudio de POPAI y Quri de 2015, con más de 5.000
+No es el problema de una sola cadena. En un estudio de POPAI y Quri de 2015, con más de 5.000
 observaciones en tiendas, solo cerca de la mitad de las tiendas tenía la exhibición planificada
 bien montada ([Consumer Goods Technology](https://consumergoods.com/secrets-revealed-effective-store-displays)).
 
